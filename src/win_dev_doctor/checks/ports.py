@@ -1,0 +1,182 @@
+"""Inspect listening TCP ports and kill stuck dev-server processes cleanly."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import psutil
+
+from win_dev_doctor.models import BaseCheck, CheckResult, Status
+
+COMMON_DEV_PORTS: frozenset[int] = frozenset(
+    {
+        3000,
+        3001,
+        4000,
+        4200,
+        5000,
+        5173,
+        5174,
+        5432,
+        6379,
+        8000,
+        8080,
+        8081,
+        8888,
+        9000,
+        27017,
+    }
+)
+
+
+@dataclass(slots=True)
+class PortEntry:
+    """Represents a listening TCP port and its owning process."""
+
+    port: int
+    address: str
+    pid: int
+    process_name: str
+    exe: str
+    cmdline: str
+
+
+def _describe_pid(pid: int) -> tuple[str, str, str]:
+    if pid <= 0:
+        return ("System", "", "")
+    try:
+        proc = psutil.Process(pid)
+        name = proc.name()
+        try:
+            exe = proc.exe()
+        except (psutil.AccessDenied, psutil.NoSuchProcess, OSError):
+            exe = ""
+        try:
+            cmdline = " ".join(proc.cmdline())
+        except (psutil.AccessDenied, psutil.NoSuchProcess, OSError):
+            cmdline = ""
+        return (name, exe, cmdline)
+    except (psutil.NoSuchProcess, psutil.AccessDenied, OSError):
+        return ("<unknown>", "", "")
+
+
+def list_listening_ports(
+    *,
+    dev_only: bool = False,
+    port_filter: int | None = None,
+) -> list[PortEntry]:
+    """Return active TCP LISTEN sockets sorted by port and PID."""
+    entries: list[PortEntry] = []
+    seen: set[tuple[int, int, str]] = set()
+
+    try:
+        connections = psutil.net_connections(kind="tcp")
+    except psutil.AccessDenied:
+        return []
+
+    for conn in connections:
+        if conn.status != psutil.CONN_LISTEN or not conn.laddr:
+            continue
+        port = conn.laddr.port
+        addr = conn.laddr.ip
+        pid = conn.pid or 0
+
+        if port_filter is not None and port != port_filter:
+            continue
+        if dev_only and port not in COMMON_DEV_PORTS:
+            continue
+
+        key = (port, pid, addr)
+        if key in seen:
+            continue
+        seen.add(key)
+
+        name, exe, cmdline = _describe_pid(pid)
+        entries.append(
+            PortEntry(
+                port=port,
+                address=addr,
+                pid=pid,
+                process_name=name,
+                exe=exe,
+                cmdline=cmdline,
+            )
+        )
+
+    entries.sort(key=lambda e: (e.port, e.pid, e.address))
+    return entries
+
+
+def kill_port(port: int, *, force: bool = False) -> tuple[list[PortEntry], list[str]]:
+    """Terminate all processes listening on `port`.
+
+    Returns `(killed_entries, error_messages)`.
+    """
+    matches = list_listening_ports(port_filter=port)
+    if not matches:
+        return ([], [])
+
+    killed: list[PortEntry] = []
+    errors: list[str] = []
+    handled_pids: set[int] = set()
+
+    for entry in matches:
+        if entry.pid in handled_pids:
+            continue
+        handled_pids.add(entry.pid)
+
+        if entry.pid <= 4:
+            errors.append(f"Refused to kill protected system PID {entry.pid} ({entry.process_name})")
+            continue
+
+        try:
+            proc = psutil.Process(entry.pid)
+            if force:
+                proc.kill()
+            else:
+                proc.terminate()
+            proc.wait(timeout=3)
+            killed.append(entry)
+        except psutil.TimeoutExpired:
+            try:
+                proc.kill()
+                proc.wait(timeout=2)
+                killed.append(entry)
+            except (psutil.NoSuchProcess, psutil.AccessDenied, OSError) as exc:
+                errors.append(f"PID {entry.pid} ({entry.process_name}): {exc}")
+        except psutil.NoSuchProcess:
+            killed.append(entry)
+        except (psutil.AccessDenied, OSError) as exc:
+            errors.append(f"PID {entry.pid} ({entry.process_name}): {exc}")
+
+    return (killed, errors)
+
+
+class DevPortsCheck(BaseCheck):
+    id = "ports"
+    name = "Active Dev Ports"
+    category = "runtime"
+    description = "List processes bound to common local development ports (3000, 5173, 8000, 8080, etc.)."
+    order = 60
+
+    def run(self) -> CheckResult:
+        dev_ports = list_listening_ports(dev_only=True)
+        if not dev_ports:
+            return CheckResult(
+                check_id=self.id,
+                name=self.name,
+                category=self.category,
+                status=Status.OK,
+                summary="No common dev ports currently occupied",
+            )
+
+        details = [f":{p.port} -> {p.process_name} (PID {p.pid})" for p in dev_ports]
+        return CheckResult(
+            check_id=self.id,
+            name=self.name,
+            category=self.category,
+            status=Status.INFO,
+            summary=f"{len(dev_ports)} dev port(s) listening",
+            details=details,
+            fix_hint="Run `wdd ports` to inspect or `wdd kill <port>` to free a stuck port.",
+        )

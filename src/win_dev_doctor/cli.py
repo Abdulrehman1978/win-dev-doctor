@@ -1,0 +1,370 @@
+"""CLI entrypoint for win-dev-doctor (`wdd`)."""
+
+from __future__ import annotations
+
+import json
+from typing import Annotated
+
+import typer
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+
+from win_dev_doctor import __version__
+from win_dev_doctor.checks.caches import clean_cache_dir, format_bytes, scan_caches
+from win_dev_doctor.checks.path_health import inspect_path
+from win_dev_doctor.checks.ports import kill_port, list_listening_ports
+from win_dev_doctor.models import CheckResult, Status
+from win_dev_doctor.registry import discover_checks
+
+app = typer.Typer(
+    name="wdd",
+    help="Fast, modular CLI doctor for Windows developers.",
+    no_args_is_help=True,
+    rich_markup_mode="rich",
+)
+
+console = Console()
+
+STATUS_BADGE: dict[Status, str] = {
+    Status.OK: "[bold green]OK[/bold green]",
+    Status.INFO: "[bold cyan]INFO[/bold cyan]",
+    Status.WARN: "[bold yellow]WARN[/bold yellow]",
+    Status.FAIL: "[bold red]FAIL[/bold red]",
+}
+
+
+def _version_callback(value: bool) -> None:
+    if value:
+        console.print(f"win-dev-doctor {__version__}")
+        raise typer.Exit()
+
+
+@app.callback()
+def _root_callback(
+    version: Annotated[
+        bool,
+        typer.Option(
+            "--version",
+            "-V",
+            callback=_version_callback,
+            is_eager=True,
+            help="Show version and exit.",
+        ),
+    ] = False,
+) -> None:
+    """Fast, modular CLI doctor for Windows developers."""
+
+
+@app.command()
+def check(
+    only: Annotated[
+        str | None,
+        typer.Option(
+            "--only",
+            help="Comma-separated list of check IDs to run (e.g. path,long-paths,git).",
+        ),
+    ] = None,
+    verbose: Annotated[
+        bool,
+        typer.Option("--verbose", "-v", help="Show detailed findings and fix hints."),
+    ] = False,
+    json_out: Annotated[
+        bool,
+        typer.Option("--json", help="Emit machine-readable JSON output."),
+    ] = False,
+) -> None:
+    """Run all Windows developer health checks."""
+    selected = only.split(",") if only else None
+    checks = discover_checks(selected)
+    if not checks:
+        console.print("[red]No matching checks found.[/red] Run `wdd list` to see available IDs.")
+        raise typer.Exit(code=1)
+
+    results: list[CheckResult] = [chk.run() for chk in checks]
+
+    if json_out:
+        console.print_json(json.dumps([r.to_dict() for r in results], indent=2))
+        return
+
+    table = Table(title=f"win-dev-doctor v{__version__}", show_lines=False, expand=True)
+    table.add_column("Status", width=6, no_wrap=True)
+    table.add_column("Check", style="bold", width=26, no_wrap=True)
+    table.add_column("Summary")
+
+    for res in results:
+        table.add_row(STATUS_BADGE[res.status], res.name, res.summary)
+
+    console.print(table)
+
+    actionable = [
+        r
+        for r in results
+        if (verbose and (r.details or r.fix_hint)) or r.status in (Status.WARN, Status.FAIL)
+    ]
+    if actionable:
+        console.print()
+        for res in actionable:
+            lines: list[str] = []
+            for item in res.details:
+                lines.append(f"  - {item}")
+            if res.fix_hint:
+                lines.append(f"  [bold]Fix:[/bold] {res.fix_hint}")
+            if lines:
+                console.print(
+                    Panel(
+                        "\n".join(lines),
+                        title=f"{STATUS_BADGE[res.status]} {res.name} ({res.check_id})",
+                        border_style="yellow" if res.status == Status.WARN else "cyan",
+                    )
+                )
+
+    counts = {s: sum(1 for r in results if r.status == s) for s in Status}
+    console.print(
+        f"\nSummary: [green]{counts[Status.OK]} ok[/green], "
+        f"[cyan]{counts[Status.INFO]} info[/cyan], "
+        f"[yellow]{counts[Status.WARN]} warn[/yellow], "
+        f"[red]{counts[Status.FAIL]} fail[/red]"
+    )
+
+    if counts[Status.FAIL] > 0:
+        raise typer.Exit(code=1)
+
+
+@app.command("list")
+def list_checks() -> None:
+    """List all auto-discovered diagnostic checks."""
+    checks = discover_checks()
+    table = Table(title="Available Checks", expand=True)
+    table.add_column("ID", style="bold cyan", no_wrap=True)
+    table.add_column("Category", style="magenta", no_wrap=True)
+    table.add_column("Name", style="bold")
+    table.add_column("Description")
+
+    for chk in checks:
+        table.add_row(chk.id, chk.category, chk.name, chk.description)
+
+    console.print(table)
+
+
+@app.command()
+def ports(
+    all_ports: Annotated[
+        bool,
+        typer.Option("--all", "-a", help="Show all listening TCP ports, not just common dev ports."),
+    ] = False,
+    port: Annotated[
+        int | None,
+        typer.Option("--port", "-p", help="Filter by a specific port number."),
+    ] = None,
+    json_out: Annotated[
+        bool,
+        typer.Option("--json", help="Emit JSON output."),
+    ] = False,
+) -> None:
+    """Inspect active listening TCP ports and owning processes."""
+    dev_only = not all_ports and port is None
+    entries = list_listening_ports(dev_only=dev_only, port_filter=port)
+
+    if json_out:
+        payload = [
+            {
+                "port": e.port,
+                "address": e.address,
+                "pid": e.pid,
+                "process": e.process_name,
+                "exe": e.exe,
+            }
+            for e in entries
+        ]
+        console.print_json(json.dumps(payload, indent=2))
+        return
+
+    if not entries:
+        scope = f"port {port}" if port is not None else ("any port" if all_ports else "common dev ports")
+        console.print(f"[green]No listening processes found on {scope}.[/green]")
+        if dev_only:
+            console.print("Tip: pass `--all` to inspect every listening TCP port.")
+        return
+
+    title = "Listening TCP Ports" if all_ports or port else "Listening Dev Ports (use --all for all)"
+    table = Table(title=title, expand=True)
+    table.add_column("Port", style="bold cyan", justify="right", no_wrap=True)
+    table.add_column("Bind", no_wrap=True)
+    table.add_column("PID", justify="right", no_wrap=True)
+    table.add_column("Process", style="bold")
+    table.add_column("Executable", overflow="fold")
+
+    for e in entries:
+        table.add_row(str(e.port), e.address, str(e.pid), e.process_name, e.exe or "-")
+
+    console.print(table)
+
+
+@app.command()
+def kill(
+    port: Annotated[
+        int,
+        typer.Argument(help="TCP port number whose listening process should be terminated."),
+    ],
+    force: Annotated[
+        bool,
+        typer.Option("--force", "-f", help="Force-kill immediately instead of graceful terminate."),
+    ] = False,
+    yes: Annotated[
+        bool,
+        typer.Option("--yes", "-y", help="Skip confirmation prompt."),
+    ] = False,
+) -> None:
+    """Terminate the process listening on a given TCP port."""
+    matches = list_listening_ports(port_filter=port)
+    if not matches:
+        console.print(f"[yellow]Nothing is listening on port {port}.[/yellow]")
+        raise typer.Exit(code=0)
+
+    unique_procs = {(m.pid, m.process_name) for m in matches}
+    proc_summary = ", ".join(f"{name} (PID {pid})" for pid, name in sorted(unique_procs))
+
+    if not yes:
+        confirmed = typer.confirm(f"Kill {proc_summary} on port {port}?", default=True)
+        if not confirmed:
+            console.print("Aborted.")
+            raise typer.Exit(code=0)
+
+    killed, errors = kill_port(port, force=force)
+    for item in killed:
+        console.print(f"[green]Killed[/green] {item.process_name} (PID {item.pid}) on port {item.port}")
+    for err in errors:
+        console.print(f"[red]Error:[/red] {err}")
+
+    if errors:
+        raise typer.Exit(code=1)
+
+
+@app.command("path")
+def path_cmd(
+    show_all: Annotated[
+        bool,
+        typer.Option("--all", "-a", help="Print every PATH entry in order."),
+    ] = False,
+    json_out: Annotated[
+        bool,
+        typer.Option("--json", help="Emit JSON output."),
+    ] = False,
+) -> None:
+    """Analyze Windows PATH for missing directories, duplicates, and shadowed binaries."""
+    report = inspect_path()
+
+    if json_out:
+        console.print_json(
+            json.dumps(
+                {
+                    "total_entries": len(report.entries),
+                    "missing": report.missing,
+                    "duplicates": report.duplicates,
+                    "shadows": report.shadows,
+                    "entries": report.entries if show_all else [],
+                },
+                indent=2,
+            )
+        )
+        return
+
+    console.print(f"[bold]PATH entries:[/bold] {len(report.entries)}")
+
+    if report.missing:
+        console.print(f"\n[bold yellow]Missing directories ({len(report.missing)}):[/bold yellow]")
+        for item in report.missing:
+            console.print(f"  - {item}")
+    else:
+        console.print("[green]No missing directories.[/green]")
+
+    if report.duplicates:
+        console.print(f"\n[bold yellow]Duplicate entries ({len(report.duplicates)}):[/bold yellow]")
+        for item in report.duplicates:
+            console.print(f"  - {item}")
+    else:
+        console.print("[green]No duplicate entries.[/green]")
+
+    if report.shadows:
+        console.print(f"\n[bold yellow]Shadowed binaries ({len(report.shadows)}):[/bold yellow]")
+        for binary, locations in report.shadows.items():
+            console.print(f"  - [bold]{binary}[/bold]:")
+            for idx, loc in enumerate(locations):
+                tag = "[green](active)[/green]" if idx == 0 else "[dim](shadowed)[/dim]"
+                console.print(f"      {loc} {tag}")
+    else:
+        console.print("[green]No shadowed dev binaries detected.[/green]")
+
+    if show_all:
+        console.print("\n[bold]All PATH entries (in resolution order):[/bold]")
+        for idx, entry in enumerate(report.entries, start=1):
+            console.print(f"  {idx:>2}. {entry}")
+
+
+@app.command()
+def clean(
+    target: Annotated[
+        str | None,
+        typer.Option("--target", "-t", help="Comma-separated cache IDs to clean (e.g. pip,uv,npm)."),
+    ] = None,
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run", help="Preview reclaimable space without deleting anything."),
+    ] = False,
+    yes: Annotated[
+        bool,
+        typer.Option("--yes", "-y", help="Delete without confirmation prompt."),
+    ] = False,
+) -> None:
+    """Measure and safely clean Windows developer package caches."""
+    caches = scan_caches()
+    if target:
+        wanted = {t.strip().lower() for t in target.split(",") if t.strip()}
+        caches = [c for c in caches if c.id.lower() in wanted]
+
+    if not caches:
+        console.print("[green]No matching non-empty developer caches found.[/green]")
+        return
+
+    table = Table(title="Developer Caches", expand=True)
+    table.add_column("ID", style="bold cyan", no_wrap=True)
+    table.add_column("Cache", style="bold")
+    table.add_column("Size", justify="right", style="yellow", no_wrap=True)
+    table.add_column("Path", overflow="fold")
+
+    total_bytes = 0
+    for item in caches:
+        total_bytes += item.size_bytes
+        table.add_row(item.id, item.name, format_bytes(item.size_bytes), str(item.path))
+
+    console.print(table)
+    console.print(f"\nTotal reclaimable: [bold yellow]{format_bytes(total_bytes)}[/bold yellow]")
+
+    if dry_run:
+        console.print("[cyan]Dry run — no files were deleted.[/cyan]")
+        return
+
+    if not yes:
+        prompt = f"Clean {len(caches)} cache folder(s) (~{format_bytes(total_bytes)})?"
+        confirmed = typer.confirm(prompt, default=False)
+        if not confirmed:
+            console.print("Aborted.")
+            raise typer.Exit(code=0)
+
+    total_reclaimed = 0
+    total_failed = 0
+    for item in caches:
+        reclaimed, failed = clean_cache_dir(item.path)
+        total_reclaimed += reclaimed
+        total_failed += failed
+        note = f" ({failed} locked/skipped)" if failed else ""
+        console.print(f"  [green]Cleaned[/green] {item.id}: freed {format_bytes(reclaimed)}{note}")
+
+    console.print(f"\n[bold green]Done![/bold green] Reclaimed {format_bytes(total_reclaimed)}.")
+    if total_failed:
+        console.print(f"[yellow]{total_failed} item(s) were in use and safely skipped.[/yellow]")
+
+
+def main() -> None:
+    app()

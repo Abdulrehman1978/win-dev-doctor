@@ -5,7 +5,8 @@ from win_dev_doctor.models import Status
 
 
 def _run(monkeypatch, exclusions, folders):
-    monkeypatch.setattr(defender, "_read_exclusions", lambda: exclusions)
+    reason = "" if exclusions is not None else "Could not read Defender exclusions"
+    monkeypatch.setattr(defender, "_read_exclusions", lambda: (exclusions, reason))
     monkeypatch.setattr(defender, "_dev_folders", lambda: folders)
     return defender.DefenderExclusionsCheck().run()
 

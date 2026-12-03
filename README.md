@@ -3,6 +3,8 @@
 > Fast, modular **CLI & MCP doctor** for Windows developers — audit `PATH`, kill stuck ports, inspect Windows dev config, reclaim gigabytes of cache space, and connect straight to **Claude Code / Cursor / Antigravity** via MCP.
 
 [![CI](https://github.com/reillywalter/win-dev-doctor/actions/workflows/ci.yml/badge.svg)](https://github.com/reillywalter/win-dev-doctor/actions/workflows/ci.yml)
+[![PyPI version](https://img.shields.io/pypi/v/win-dev-doctor.svg)](https://pypi.org/project/win-dev-doctor/)
+[![PyPI downloads](https://img.shields.io/pypi/dm/win-dev-doctor.svg)](https://pypi.org/project/win-dev-doctor/)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![MCP Ready](https://img.shields.io/badge/MCP-stdio%20server-38bdf8.svg)](#mcp-server-for-claude-code--cursor)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -25,12 +27,13 @@ Developing on Windows comes with recurring friction:
 
 ```powershell
 # With uv (recommended)
-uv tool install git+https://github.com/reillywalter/win-dev-doctor
+uv tool install win-dev-doctor
 
-# Or clone & run locally
-git clone https://github.com/reillywalter/win-dev-doctor.git
-cd win-dev-doctor
-uv sync
+# Or run instantly without installing
+uvx --from win-dev-doctor wdd check
+
+# Or with pip
+pip install win-dev-doctor
 ```
 
 ## Usage

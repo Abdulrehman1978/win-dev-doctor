@@ -66,7 +66,8 @@ def test_mcp_tools_call_run_health_check_and_inspect_path() -> None:
 
 def test_mcp_stdio_loop() -> None:
     stdin = io.StringIO(
-        json.dumps({"jsonrpc": "2.0", "id": 10, "method": "ping"})
+        "\ufeff"
+        + json.dumps({"jsonrpc": "2.0", "id": 10, "method": "ping"})
         + "\n"
         + json.dumps({"jsonrpc": "2.0", "id": 11, "method": "unknown/method"})
         + "\n"

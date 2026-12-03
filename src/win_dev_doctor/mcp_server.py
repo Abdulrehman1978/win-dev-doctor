@@ -270,7 +270,7 @@ def serve_stdio(stdin: TextIO | None = None, stdout: TextIO | None = None) -> No
     out_stream = sys.stdout if stdout is None else stdout
 
     for raw_line in in_stream:
-        line = raw_line.strip()
+        line = raw_line.strip().lstrip("\ufeff")
         if not line:
             continue
         try:

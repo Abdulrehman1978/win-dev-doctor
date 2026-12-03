@@ -68,6 +68,7 @@ wdd list
 | ID | Category | What it checks |
 |---|---|---|
 | `path` | environment | Missing folders, duplicate entries, shadowed dev binaries in `PATH` |
+| `env` | environment | `TEMP`/`TMP` validity, global `PYTHONHOME`/`PYTHONPATH` leaks, active proxies |
 | `long-paths` | windows | `LongPathsEnabled` registry flag (`>260` char paths) |
 | `symlinks` | windows | Developer Mode & non-admin symlink creation |
 | `tools` | toolchain | Installed versions of `git`, `python`, `uv`, `node`, `rustc`, `go`, `docker`, `winget`, `pwsh` |
@@ -75,6 +76,7 @@ wdd list
 | `wsl` | windows | WSL availability and installed Linux distros |
 | `ports` | runtime | Active processes occupying common local dev ports |
 | `caches` | disk | Reclaimable disk space across package manager caches |
+| `defender` | performance | Windows Defender exclusions for common dev folders |
 
 ## Contributing (1 File = 1 Check)
 

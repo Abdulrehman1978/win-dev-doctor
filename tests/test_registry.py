@@ -6,7 +6,18 @@ from win_dev_doctor.registry import discover_checks
 def test_discover_all_checks() -> None:
     checks = discover_checks()
     ids = {c.id for c in checks}
-    expected = {"path", "long-paths", "symlinks", "tools", "git", "wsl", "ports", "caches"}
+    expected = {
+        "path",
+        "env",
+        "long-paths",
+        "symlinks",
+        "tools",
+        "git",
+        "wsl",
+        "ports",
+        "caches",
+        "defender",
+    }
     assert expected.issubset(ids)
 
 

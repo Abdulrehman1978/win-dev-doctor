@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import getpass
 import json
+import platform
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -364,6 +367,68 @@ def clean(
     console.print(f"\n[bold green]Done![/bold green] Reclaimed {format_bytes(total_reclaimed)}.")
     if total_failed:
         console.print(f"[yellow]{total_failed} item(s) were in use and safely skipped.[/yellow]")
+
+
+def _redact_text(text: str, username: str) -> str:
+    if not username or len(username) < 2:
+        return text
+    return text.replace(f"\\{username}\\", "\\<USER>\\").replace(f"/{username}/", "/<USER>/")
+
+
+@app.command()
+def report(
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", "-o", help="Write Markdown report to a file instead of stdout."),
+    ] = None,
+    redact: Annotated[
+        bool,
+        typer.Option("--redact/--no-redact", help="Mask local username in paths for safe sharing."),
+    ] = True,
+) -> None:
+    """Generate a shareable Markdown diagnostic report."""
+    checks = discover_checks()
+    results = [chk.run() for chk in checks]
+    username = getpass.getuser()
+
+    lines = [
+        f"# win-dev-doctor Report (`v{__version__}`)",
+        "",
+        f"- **OS:** {platform.platform()}",
+        f"- **Python:** {platform.python_version()}",
+        "",
+        "| Status | Check | Summary |",
+        "|---|---|---|",
+    ]
+    for res in results:
+        summary = _redact_text(res.summary, username) if redact else res.summary
+        lines.append(f"| `{res.status.value.upper()}` | {res.name} | {summary} |")
+
+    for res in results:
+        if not res.details and not res.fix_hint:
+            continue
+        lines.extend(["", f"### {res.name} (`{res.check_id}`)"])
+        for detail in res.details:
+            item = _redact_text(detail, username) if redact else detail
+            lines.append(f"- {item}")
+        if res.fix_hint:
+            hint = _redact_text(res.fix_hint, username) if redact else res.fix_hint
+            lines.append(f"- **Fix:** {hint}")
+
+    markdown = "\n".join(lines) + "\n"
+    if output is not None:
+        output.write_text(markdown, encoding="utf-8")
+        console.print(f"[green]Report written to[/green] {output}")
+    else:
+        typer.echo(markdown)
+
+
+@app.command()
+def mcp() -> None:
+    """Start a stdio MCP (Model Context Protocol) server for Claude Code / Cursor / AI agents."""
+    from win_dev_doctor.mcp_server import serve_stdio
+
+    serve_stdio()
 
 
 def main() -> None:

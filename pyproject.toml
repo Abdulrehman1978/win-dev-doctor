@@ -4,15 +4,15 @@ build-backend = "hatchling.build"
 
 [project]
 name = "win-dev-doctor"
-version = "0.1.0"
-description = "Fast, modular CLI doctor for Windows developers — diagnose PATH, kill stuck ports, check dev config, and reclaim cache space."
+version = "0.2.0"
+description = "Fast, modular CLI & MCP doctor for Windows developers — diagnose PATH, kill stuck ports, check dev config, and reclaim cache space."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
 authors = [
     { name = "Reilly Walter" },
 ]
-keywords = ["windows", "cli", "developer-tools", "diagnostics", "ports", "path", "cache", "doctor"]
+keywords = ["windows", "cli", "mcp", "claude", "developer-tools", "diagnostics", "ports", "path", "cache", "doctor"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",

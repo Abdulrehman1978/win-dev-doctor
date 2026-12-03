@@ -47,3 +47,12 @@ def test_ports_json() -> None:
     assert result.exit_code == 0
     data = json.loads(result.stdout)
     assert isinstance(data, list)
+
+
+def test_report_markdown(tmp_path) -> None:
+    out_file = tmp_path / "doctor.md"
+    result = runner.invoke(app, ["report", "--output", str(out_file)])
+    assert result.exit_code == 0
+    content = out_file.read_text(encoding="utf-8")
+    assert "# win-dev-doctor Report" in content
+    assert "| Status | Check | Summary |" in content

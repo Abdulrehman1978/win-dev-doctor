@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="430" viewBox="0 0 840 430" role="img" aria-label="win-dev-doctor terminal demo">
+  <rect width="840" height="430" rx="12" fill="#0d1117" stroke="#30363d" stroke-width="1.5"/>
+  <rect width="840" height="36" rx="12" fill="#161b22"/>
+  <rect y="24" width="840" height="12" fill="#161b22"/>
+  <circle cx="22" cy="18" r="6" fill="#ff5f56"/>
+  <circle cx="42" cy="18" r="6" fill="#ffbd2e"/>
+  <circle cx="62" cy="18" r="6" fill="#27c93f"/>
+  <text x="420" y="22" text-anchor="middle" fill="#8b949e" font-family="Consolas, 'Cascadia Code', monospace" font-size="13">Windows PowerShell — wdd check</text>
+
+  <g font-family="Consolas, 'Cascadia Code', monospace" font-size="13.5">
+    <text x="24" y="66" fill="#38bdf8">PS C:\dev&gt; <tspan fill="#f0f6fc">wdd check</tspan></text>
+    <text x="24" y="96" fill="#8b949e">                         win-dev-doctor v0.2.0</text>
+    <text x="24" y="118" fill="#484f58">┌────────┬───────────────────────────┬──────────────────────────────────────────┐</text>
+    <text x="24" y="138" fill="#484f58">│ <tspan fill="#f0f6fc">Status</tspan> │ <tspan fill="#f0f6fc">Check</tspan>                     │ <tspan fill="#f0f6fc">Summary</tspan>                                  │</text>
+    <text x="24" y="158" fill="#484f58">├────────┼───────────────────────────┼──────────────────────────────────────────┤</text>
+    <text x="24" y="178" fill="#484f58">│ <tspan fill="#eab308">WARN</tspan>   │ <tspan fill="#f0f6fc">PATH Health</tspan>               │ <tspan fill="#c9d1d9">2 missing, 1 duplicate, 1 shadowed</tspan>       │</text>
+    <text x="24" y="198" fill="#484f58">│ <tspan fill="#22c55e">OK</tspan>     │ <tspan fill="#f0f6fc">Dev Env Variables</tspan>         │ <tspan fill="#c9d1d9">TEMP/TMP valid; no Python env leaks</tspan>      │</text>
+    <text x="24" y="218" fill="#484f58">│ <tspan fill="#eab308">WARN</tspan>   │ <tspan fill="#f0f6fc">Windows Long Paths</tspan>        │ <tspan fill="#c9d1d9">LongPathsEnabled=0 (breaks node/cargo)</tspan>   │</text>
+    <text x="24" y="238" fill="#484f58">│ <tspan fill="#22c55e">OK</tspan>     │ <tspan fill="#f0f6fc">Developer Mode &amp; Symlinks</tspan> │ <tspan fill="#c9d1d9">Symlinks work without elevation</tspan>          │</text>
+    <text x="24" y="258" fill="#484f58">│ <tspan fill="#38bdf8">INFO</tspan>   │ <tspan fill="#f0f6fc">Active Dev Ports</tspan>          │ <tspan fill="#c9d1d9">:3000 -> node.exe (PID 18420)</tspan>            │</text>
+    <text x="24" y="278" fill="#484f58">│ <tspan fill="#eab308">WARN</tspan>   │ <tspan fill="#f0f6fc">Developer Caches</tspan>          │ <tspan fill="#c9d1d9">4.8 GB across uv, pip, npm, cargo</tspan>        │</text>
+    <text x="24" y="298" fill="#484f58">│ <tspan fill="#eab308">WARN</tspan>   │ <tspan fill="#f0f6fc">Defender Exclusions</tspan>       │ <tspan fill="#c9d1d9">2 of 4 dev folders not excluded</tspan>          │</text>
+    <text x="24" y="318" fill="#484f58">└────────┴───────────────────────────┴──────────────────────────────────────────┘</text>
+
+    <text x="24" y="352" fill="#38bdf8">PS C:\dev&gt; <tspan fill="#f0f6fc">wdd kill 3000 -y</tspan></text>
+    <text x="24" y="374" fill="#22c55e">Killed <tspan fill="#f0f6fc">node.exe (PID 18420) on port 3000</tspan></text>
+    <text x="24" y="404" fill="#38bdf8">PS C:\dev&gt; <tspan fill="#f0f6fc">wdd mcp</tspan>  <tspan fill="#8b949e"># Ready for Claude Code / Cursor / Antigravity over stdio</tspan></text>
+  </g>
+</svg>

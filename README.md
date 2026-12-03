@@ -1,10 +1,13 @@
 # win-dev-doctor (`wdd`)
 
-> Fast, modular CLI doctor for Windows developers — diagnose `PATH`, kill stuck ports, check Windows dev config, and reclaim gigabytes of cache space in seconds.
+> Fast, modular **CLI & MCP doctor** for Windows developers — audit `PATH`, kill stuck ports, inspect Windows dev config, reclaim gigabytes of cache space, and connect straight to **Claude Code / Cursor / Antigravity** via MCP.
 
 [![CI](https://github.com/reillywalter/win-dev-doctor/actions/workflows/ci.yml/badge.svg)](https://github.com/reillywalter/win-dev-doctor/actions/workflows/ci.yml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+[![MCP Ready](https://img.shields.io/badge/MCP-stdio%20server-38bdf8.svg)](#mcp-server-for-claude-code--cursor)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+![win-dev-doctor terminal demo](assets/demo.svg)
 
 ## Why?
 
@@ -13,18 +16,21 @@ Developing on Windows comes with recurring friction:
 - Broken, duplicated, or shadowed `python.exe` / `node.exe` entries in `PATH`.
 - `MAX_PATH` (260-char) crashes in `git`, `cargo`, `pip`, or `node_modules`.
 - Symlink errors because Developer Mode is off.
+- Slow builds because Windows Defender scans `repos/` and `.cargo/`.
 - Gigabytes silently buried in `pip`, `uv`, `npm`, `pnpm`, `cargo`, and `gradle` caches.
 
-**`wdd`** catches and fixes all of them from one tiny, fast CLI.
+**`wdd`** catches and fixes all of them from one tiny CLI — and exposes the same diagnostics as an **MCP server** so your AI coding agent can troubleshoot Windows for you.
 
 ## Install
 
 ```powershell
 # With uv (recommended)
-uv tool install win-dev-doctor
+uv tool install git+https://github.com/reillywalter/win-dev-doctor
 
-# Or with pip
-pip install win-dev-doctor
+# Or clone & run locally
+git clone https://github.com/reillywalter/win-dev-doctor.git
+cd win-dev-doctor
+uv sync
 ```
 
 ## Usage
@@ -33,8 +39,13 @@ pip install win-dev-doctor
 ```powershell
 wdd check
 wdd check --verbose
-wdd check --only path,long-paths,git
+wdd check --only path,env,long-paths,git
 wdd check --json
+```
+
+### Generate a shareable Markdown report (auto-redacts username)
+```powershell
+wdd report -o doctor-report.md
 ```
 
 ### Inspect & kill stuck ports
@@ -53,14 +64,26 @@ wdd path --all         # Full resolution order
 
 ### Reclaim developer cache space
 ```powershell
-wdd clean --dry-run    # Preview pip, uv, npm, pnpm, yarn, cargo, ruff, gradle caches
+wdd clean --dry-run    # Preview pip, uv, npm, pnpm, yarn, cargo, ruff, gradle, nuget
 wdd clean              # Interactive cleanup
 wdd clean -t pip,uv -y # Clean specific caches immediately
 ```
 
-### List available modular checks
-```powershell
-wdd list
+## MCP Server (for Claude Code / Cursor)
+
+Run `wdd mcp` to start a zero-dependency stdio MCP server exposing `run_health_check`, `inspect_path`, `list_ports`, `kill_port`, `scan_caches`, and `clean_caches`.
+
+Add to your MCP config (`claude_desktop_config.json`, `.mcp.json`, or Cursor MCP settings):
+
+```json
+{
+  "mcpServers": {
+    "win-dev-doctor": {
+      "command": "wdd",
+      "args": ["mcp"]
+    }
+  }
+}
 ```
 
 ## Built-in Checks
@@ -80,9 +103,9 @@ wdd list
 
 ## Contributing (1 File = 1 Check)
 
-Want to add a check for Docker, MSVC Build Tools, SSH Agent, Windows Defender exclusions, or Scoop?
+Want to add a check for MSVC Build Tools, Docker/WSL2 memory limits, OpenSSH Agent, Scoop, or VS Code?
 
-Drop a single file in `src/win_dev_doctor/checks/` subclassing `BaseCheck` — the registry discovers it automatically. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Drop a single file in `src/win_dev_doctor/checks/` subclassing `BaseCheck` — the registry discovers it automatically. Check open [`good first issue`](https://github.com/reillywalter/win-dev-doctor/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) tickets and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

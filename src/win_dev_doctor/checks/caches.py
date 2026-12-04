@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -30,8 +31,18 @@ def format_bytes(num_bytes: int) -> str:
     return f"{num_bytes} B"
 
 
-def directory_size(path: Path) -> int:
+def _cutoff_timestamp(older_than_days: int | None, now: float | None = None) -> float | None:
+    if older_than_days is None:
+        return None
+    current_time = time.time() if now is None else now
+    return current_time - (older_than_days * 86400)
+
+
+def directory_size(
+    path: Path, older_than_days: int | None = None, *, _now: float | None = None
+) -> int:
     """Fast, symlink-safe recursive directory size calculation."""
+    cutoff = _cutoff_timestamp(older_than_days, _now)
     total = 0
     stack: list[Path] = [path]
     while stack:
@@ -43,7 +54,9 @@ def directory_size(path: Path) -> int:
                         if entry.is_symlink():
                             continue
                         if entry.is_file(follow_symlinks=False):
-                            total += entry.stat(follow_symlinks=False).st_size
+                            st = entry.stat(follow_symlinks=False)
+                            if cutoff is None or st.st_mtime <= cutoff:
+                                total += st.st_size
                         elif entry.is_dir(follow_symlinks=False):
                             stack.append(Path(entry.path))
                     except OSError:
@@ -73,7 +86,12 @@ def _candidate_cache_dirs() -> list[tuple[str, str, Path]]:
     ]
 
 
-def scan_caches(candidates: list[tuple[str, str, Path]] | None = None) -> list[CacheTarget]:
+def scan_caches(
+    candidates: list[tuple[str, str, Path]] | None = None,
+    older_than_days: int | None = None,
+    *,
+    _now: float | None = None,
+) -> list[CacheTarget]:
     """Scan existing developer cache directories and calculate their sizes."""
     targets: list[CacheTarget] = []
     seen_paths: set[str] = set()
@@ -83,7 +101,7 @@ def scan_caches(candidates: list[tuple[str, str, Path]] | None = None) -> list[C
         if norm in seen_paths or not path.exists() or not path.is_dir():
             continue
         seen_paths.add(norm)
-        size = directory_size(path)
+        size = directory_size(path, older_than_days=older_than_days, _now=_now)
         if size > 0:
             targets.append(CacheTarget(id=cache_id, name=name, path=path, size_bytes=size))
 
@@ -91,8 +109,45 @@ def scan_caches(candidates: list[tuple[str, str, Path]] | None = None) -> list[C
     return targets
 
 
-def clean_cache_dir(path: Path) -> tuple[int, int]:
+def _clean_dir_older_than(directory: Path, cutoff: float) -> int:
+    """Recursively delete entries older than ``cutoff`` and prune empty subdirectories."""
+    failed = 0
+    for child in list(directory.iterdir()):
+        try:
+            st = child.lstat()
+        except OSError:
+            failed += 1
+            continue
+
+        if child.is_symlink() or child.is_file():
+            if st.st_mtime <= cutoff:
+                try:
+                    child.unlink(missing_ok=True)
+                except OSError:
+                    failed += 1
+        elif child.is_dir():
+            try:
+                had_entries = any(child.iterdir())
+            except OSError:
+                failed += 1
+                continue
+            failed += _clean_dir_older_than(child, cutoff)
+            try:
+                is_empty = not any(child.iterdir())
+                if is_empty and (had_entries or st.st_mtime <= cutoff):
+                    child.rmdir()
+            except OSError:
+                failed += 1
+    return failed
+
+
+def clean_cache_dir(
+    path: Path, older_than_days: int | None = None, *, _now: float | None = None
+) -> tuple[int, int]:
     """Delete contents of a cache directory safely.
+
+    When ``older_than_days`` is set, only files and empty directories not modified
+    within the last N days are removed.
 
     Returns `(reclaimed_bytes, failed_items)`.
     """
@@ -100,16 +155,19 @@ def clean_cache_dir(path: Path) -> tuple[int, int]:
         return (0, 0)
 
     before = directory_size(path)
-    failed = 0
-
-    for child in list(path.iterdir()):
-        try:
-            if child.is_symlink() or child.is_file():
-                child.unlink(missing_ok=True)
-            elif child.is_dir():
-                shutil.rmtree(child)
-        except OSError:
-            failed += 1
+    cutoff = _cutoff_timestamp(older_than_days, _now)
+    if cutoff is not None:
+        failed = _clean_dir_older_than(path, cutoff)
+    else:
+        failed = 0
+        for child in list(path.iterdir()):
+            try:
+                if child.is_symlink() or child.is_file():
+                    child.unlink(missing_ok=True)
+                elif child.is_dir():
+                    shutil.rmtree(child)
+            except OSError:
+                failed += 1
 
     after = directory_size(path)
     reclaimed = max(0, before - after)

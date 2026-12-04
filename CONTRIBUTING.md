@@ -56,6 +56,15 @@ uv run pytest
 
 5. Open a Pull Request!
 
+## Human & AI-Assisted Contributions
+
+Whether you write every line by hand or pair with an AI coding assistant (Claude Code, Cursor, Copilot, Codex, etc.), your PR is welcome here.
+
+Just make sure that before opening a PR:
+- You read through the diff and understand what it changes.
+- Your code matches the existing repo style (concise, focused, no extra clutter).
+- You run `uv run ruff check src tests` and `uv run pytest` locally, and mention in the PR description if you tested on Windows or via mocks on Linux/macOS.
+
 ## Ideas for Good First Checks
 - `msvc`: Check Visual Studio Build Tools / C++ linker availability for Rust & Python native wheels.
 - `docker`: Check Docker Desktop / WSL2 `.wslconfig` memory limits.

@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import getpass
 import json
-import platform
 from pathlib import Path
 from typing import Annotated
 
@@ -18,8 +16,10 @@ from win_dev_doctor.checks.caches import clean_cache_dir, format_bytes, scan_cac
 from win_dev_doctor.checks.path_health import inspect_path
 from win_dev_doctor.checks.ports import kill_port, list_listening_ports
 from win_dev_doctor.fixer import apply_fixes, rollback_last_fix
+from win_dev_doctor.mcp_setup import CLIENTS, configure_client, detect_installed_clients
 from win_dev_doctor.models import CheckResult, Status
 from win_dev_doctor.registry import discover_checks
+from win_dev_doctor.reporter import render_html_report, render_markdown_report
 
 app = typer.Typer(
     name="wdd",
@@ -382,58 +382,44 @@ def clean(
         console.print(f"[yellow]{total_failed} item(s) were in use and safely skipped.[/yellow]")
 
 
-def _redact_text(text: str, username: str) -> str:
-    if not username or len(username) < 2:
-        return text
-    return text.replace(f"\\{username}\\", "\\<USER>\\").replace(f"/{username}/", "/<USER>/")
-
-
 @app.command()
 def report(
     output: Annotated[
         Path | None,
-        typer.Option("--output", "-o", help="Write Markdown report to a file instead of stdout."),
+        typer.Option("--output", "-o", help="Write report to a file instead of stdout."),
+    ] = None,
+    fmt: Annotated[
+        str | None,
+        typer.Option("--format", "-f", help="Report format: md or html (auto-detected from -o extension)."),
     ] = None,
     redact: Annotated[
         bool,
         typer.Option("--redact/--no-redact", help="Mask local username in paths for safe sharing."),
     ] = True,
 ) -> None:
-    """Generate a shareable Markdown diagnostic report."""
+    """Generate a shareable Markdown or standalone HTML diagnostic report."""
+    chosen = (fmt or "").strip().lower()
+    if not chosen:
+        is_html = output is not None and output.suffix.lower() in {".html", ".htm"}
+        chosen = "html" if is_html else "md"
+
+    if chosen not in {"md", "html"}:
+        console.print(f"[red]Unsupported format '{chosen}'. Use 'md' or 'html'.[/red]")
+        raise typer.Exit(code=2)
+
     checks = discover_checks()
     results = [chk.run() for chk in checks]
-    username = getpass.getuser()
+    rendered = (
+        render_html_report(results, redact=redact)
+        if chosen == "html"
+        else render_markdown_report(results, redact=redact)
+    )
 
-    lines = [
-        f"# win-dev-doctor Report (`v{__version__}`)",
-        "",
-        f"- **OS:** {platform.platform()}",
-        f"- **Python:** {platform.python_version()}",
-        "",
-        "| Status | Check | Summary |",
-        "|---|---|---|",
-    ]
-    for res in results:
-        summary = _redact_text(res.summary, username) if redact else res.summary
-        lines.append(f"| `{res.status.value.upper()}` | {res.name} | {summary} |")
-
-    for res in results:
-        if not res.details and not res.fix_hint:
-            continue
-        lines.extend(["", f"### {res.name} (`{res.check_id}`)"])
-        for detail in res.details:
-            item = _redact_text(detail, username) if redact else detail
-            lines.append(f"- {item}")
-        if res.fix_hint:
-            hint = _redact_text(res.fix_hint, username) if redact else res.fix_hint
-            lines.append(f"- **Fix:** {hint}")
-
-    markdown = "\n".join(lines) + "\n"
     if output is not None:
-        output.write_text(markdown, encoding="utf-8")
+        output.write_text(rendered, encoding="utf-8")
         console.print(f"[green]Report written to[/green] {output}")
     else:
-        typer.echo(markdown)
+        typer.echo(rendered)
 
 
 def _run_fix_flow(*, dry_run: bool, yes: bool, fix_path: bool, fix_git: bool) -> None:
@@ -508,6 +494,97 @@ def fix(
         return
 
     _run_fix_flow(dry_run=dry_run, yes=yes, fix_path=not no_path, fix_git=not no_git)
+
+
+@app.command()
+def setup(
+    client: Annotated[
+        str | None,
+        typer.Option(
+            "--client",
+            "-c",
+            help="Comma-separated clients (claude-desktop, claude-code, cursor, vscode) or 'all'.",
+        ),
+    ] = None,
+    runner: Annotated[
+        str,
+        typer.Option("--runner", help="MCP launch command: 'uvx' (default) or 'wdd'."),
+    ] = "uvx",
+    remove: Annotated[
+        bool,
+        typer.Option("--remove", help="Remove win-dev-doctor from the selected client configs."),
+    ] = False,
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run", help="Preview config changes without writing files."),
+    ] = False,
+    yes: Annotated[
+        bool,
+        typer.Option("--yes", "-y", help="Apply changes without confirmation prompt."),
+    ] = False,
+) -> None:
+    """Register win-dev-doctor in Claude Desktop, Claude Code, Cursor, or VS Code MCP config."""
+    mode = runner.strip().lower()
+    if mode not in {"uvx", "wdd"}:
+        console.print(f"[red]Invalid runner '{runner}'. Choose 'uvx' or 'wdd'.[/red]")
+        raise typer.Exit(code=2)
+    use_uvx = mode == "uvx"
+
+    if client:
+        raw = [c.strip().lower() for c in client.split(",") if c.strip()]
+        if "all" in raw:
+            targets = list(CLIENTS.keys())
+        else:
+            unknown = [c for c in raw if c not in CLIENTS]
+            if unknown:
+                console.print(
+                    f"[red]Unknown client(s): {', '.join(unknown)}. "
+                    f"Available: {', '.join(CLIENTS.keys())}[/red]"
+                )
+                raise typer.Exit(code=2)
+            targets = raw
+    else:
+        targets = detect_installed_clients()
+        if not targets:
+            console.print(
+                "[yellow]No existing AI client configs detected.[/yellow] "
+                "Specify one explicitly, e.g. `wdd setup --client claude-code` or `--client all`."
+            )
+            return
+
+    previews = [configure_client(cid, use_uvx=use_uvx, remove=remove, dry_run=True) for cid in targets]
+    pending = [p for p in previews if p.status in {"added", "updated", "removed"}]
+    errors = [p for p in previews if p.status == "error"]
+
+    for item in previews:
+        console.print(f"  [cyan]{item.status}[/cyan]: {item.client_name} -> {item.config_path}")
+        if item.error:
+            console.print(f"    [red]{item.error}[/red]")
+
+    if errors and not pending:
+        raise typer.Exit(code=1)
+
+    if not pending:
+        console.print("[green]All selected MCP configs are already up to date.[/green]")
+        return
+
+    if dry_run:
+        console.print("\n[cyan]Dry run — no files were modified.[/cyan]")
+        return
+
+    if not yes:
+        confirmed = typer.confirm(f"Update {len(pending)} MCP config file(s)?", default=True)
+        if not confirmed:
+            console.print("Aborted.")
+            raise typer.Exit(code=0)
+
+    for item in pending:
+        applied = configure_client(item.client_id, use_uvx=use_uvx, remove=remove, dry_run=False)
+        note = f" (backup: {applied.backup_path.name})" if applied.backup_path else ""
+        console.print(f"[green]{applied.status.title()}[/green] {applied.client_name}{note}")
+
+    if errors:
+        raise typer.Exit(code=1)
 
 
 @app.command()

@@ -56,3 +56,20 @@ def test_report_markdown(tmp_path) -> None:
     content = out_file.read_text(encoding="utf-8")
     assert "# win-dev-doctor Report" in content
     assert "| Status | Check | Summary |" in content
+
+
+def test_report_html_autodetect(tmp_path) -> None:
+    out_file = tmp_path / "doctor.html"
+    result = runner.invoke(app, ["report", "--output", str(out_file)])
+    assert result.exit_code == 0
+    content = out_file.read_text(encoding="utf-8")
+    assert "<!DOCTYPE html>" in content
+    assert "win-dev-<span>doctor</span> report" in content
+
+
+def test_setup_dry_run_explicit_client(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["setup", "--client", "claude-code", "--dry-run"])
+    assert result.exit_code == 0
+    assert "added" in result.stdout
+    assert not (tmp_path / ".mcp.json").exists()

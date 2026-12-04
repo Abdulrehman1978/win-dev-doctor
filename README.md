@@ -47,9 +47,10 @@ wdd check --only path,env,long-paths,git
 wdd check --json
 ```
 
-### Generate a shareable Markdown report (auto-redacts username)
+### Generate a shareable Markdown or HTML report (auto-redacts username)
 ```powershell
 wdd report -o doctor-report.md
+wdd report -o doctor-report.html
 ```
 
 ### Inspect & kill stuck ports
@@ -83,7 +84,15 @@ wdd clean -t pip,uv -y # Clean specific caches immediately
 
 Run `wdd mcp` to start a zero-dependency stdio MCP server exposing `run_health_check`, `inspect_path`, `list_ports`, `kill_port`, `scan_caches`, and `clean_caches`. You can also browse its tools and score on [Glama](https://glama.ai/mcp/servers/reillywalter/win-dev-doctor).
 
-Add to your MCP config (`claude_desktop_config.json`, `.mcp.json`, or Cursor MCP settings):
+Auto-configure **Claude Desktop, Claude Code, Cursor, or VS Code** in one command (creates a `.bak` backup before editing):
+
+```powershell
+wdd setup --dry-run                       # Preview detected AI clients
+wdd setup                                 # Register in detected clients
+wdd setup --client claude-desktop,cursor  # Target specific clients
+```
+
+Or add manually to your MCP config (`claude_desktop_config.json`, `.mcp.json`, or Cursor MCP settings):
 
 ```json
 {

@@ -59,10 +59,14 @@ wdd kill 3000          # Gracefully terminate whatever owns port 3000
 wdd kill 3000 -f -y    # Force-kill without prompt
 ```
 
-### Audit your Windows `PATH`
+### Audit & fix your Windows `PATH` and Git config
 ```powershell
 wdd path               # Missing dirs, duplicates, shadowed binaries
 wdd path --all         # Full resolution order
+wdd path --fix         # Back up and remove missing/duplicate user PATH entries
+wdd fix --dry-run      # Preview PATH & Git fixes before applying
+wdd fix                # Apply fixes with automatic JSON backup
+wdd fix --rollback     # Restore the previous PATH & Git config
 ```
 
 ### Reclaim developer cache space
@@ -77,6 +81,19 @@ wdd clean -t pip,uv -y # Clean specific caches immediately
 Run `wdd mcp` to start a zero-dependency stdio MCP server exposing `run_health_check`, `inspect_path`, `list_ports`, `kill_port`, `scan_caches`, and `clean_caches`.
 
 Add to your MCP config (`claude_desktop_config.json`, `.mcp.json`, or Cursor MCP settings):
+
+```json
+{
+  "mcpServers": {
+    "win-dev-doctor": {
+      "command": "uvx",
+      "args": ["--from", "win-dev-doctor", "wdd", "mcp"]
+    }
+  }
+}
+```
+
+Or if `wdd` is already installed globally (`uv tool install win-dev-doctor`):
 
 ```json
 {
@@ -98,7 +115,9 @@ Add to your MCP config (`claude_desktop_config.json`, `.mcp.json`, or Cursor MCP
 | `long-paths` | windows | `LongPathsEnabled` registry flag (`>260` char paths) |
 | `symlinks` | windows | Developer Mode & non-admin symlink creation |
 | `tools` | toolchain | Installed versions of `git`, `python`, `uv`, `node`, `rustc`, `go`, `docker`, `winget`, `pwsh` |
+| `node-managers` | toolchain | Detects `nvm-windows`, `fnm`, and `volta` and warns when multiple conflict on `PATH` |
 | `git` | toolchain | Global identity, `core.longpaths`, `core.autocrlf` |
+| `git-cred` | toolchain | Checks global `credential.helper` and warns if unset or using plain-text `store` |
 | `wsl` | windows | WSL availability and installed Linux distros |
 | `ports` | runtime | Active processes occupying common local dev ports |
 | `caches` | disk | Reclaimable disk space across package manager caches |

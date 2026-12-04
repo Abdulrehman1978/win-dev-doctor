@@ -7,6 +7,7 @@
 [![PyPI downloads](https://img.shields.io/pypi/dm/win-dev-doctor.svg)](https://pypi.org/project/win-dev-doctor/)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![MCP Ready](https://img.shields.io/badge/MCP-stdio%20server-38bdf8.svg)](#mcp-server-for-claude-code--cursor)
+[![Glama MCP Server](https://img.shields.io/badge/Glama-MCP%20Server-6366f1.svg)](https://glama.ai/mcp/servers/reillywalter/win-dev-doctor)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 ![win-dev-doctor terminal demo](assets/demo.svg)
@@ -78,7 +79,9 @@ wdd clean -t pip,uv -y # Clean specific caches immediately
 
 ## MCP Server (for Claude Code / Cursor)
 
-Run `wdd mcp` to start a zero-dependency stdio MCP server exposing `run_health_check`, `inspect_path`, `list_ports`, `kill_port`, `scan_caches`, and `clean_caches`.
+[![win-dev-doctor MCP server](https://glama.ai/mcp/servers/reillywalter/win-dev-doctor/badge)](https://glama.ai/mcp/servers/reillywalter/win-dev-doctor)
+
+Run `wdd mcp` to start a zero-dependency stdio MCP server exposing `run_health_check`, `inspect_path`, `list_ports`, `kill_port`, `scan_caches`, and `clean_caches`. You can also browse its tools and score on [Glama](https://glama.ai/mcp/servers/reillywalter/win-dev-doctor).
 
 Add to your MCP config (`claude_desktop_config.json`, `.mcp.json`, or Cursor MCP settings):
 

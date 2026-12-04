@@ -331,6 +331,14 @@ def clean(
         str | None,
         typer.Option("--target", "-t", help="Comma-separated cache IDs to clean (e.g. pip,uv,npm)."),
     ] = None,
+    older_than: Annotated[
+        int | None,
+        typer.Option(
+            "--older-than",
+            min=0,
+            help="Only clean cache files/directories not modified in the last N days.",
+        ),
+    ] = None,
     dry_run: Annotated[
         bool,
         typer.Option("--dry-run", help="Preview reclaimable space without deleting anything."),
@@ -341,7 +349,7 @@ def clean(
     ] = False,
 ) -> None:
     """Measure and safely clean Windows developer package caches."""
-    caches = scan_caches()
+    caches = scan_caches(older_than_days=older_than)
     if target:
         wanted = {t.strip().lower() for t in target.split(",") if t.strip()}
         caches = [c for c in caches if c.id.lower() in wanted]
@@ -378,7 +386,7 @@ def clean(
     total_reclaimed = 0
     total_failed = 0
     for item in caches:
-        reclaimed, failed = clean_cache_dir(item.path)
+        reclaimed, failed = clean_cache_dir(item.path, older_than_days=older_than)
         total_reclaimed += reclaimed
         total_failed += failed
         note = f" ({failed} locked/skipped)" if failed else ""

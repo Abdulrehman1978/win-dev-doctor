@@ -17,6 +17,7 @@ from win_dev_doctor import __version__
 from win_dev_doctor.checks.caches import clean_cache_dir, format_bytes, scan_caches
 from win_dev_doctor.checks.path_health import inspect_path
 from win_dev_doctor.checks.ports import kill_port, list_listening_ports
+from win_dev_doctor.fixer import apply_fixes, rollback_last_fix
 from win_dev_doctor.models import CheckResult, Status
 from win_dev_doctor.registry import discover_checks
 
@@ -250,12 +251,24 @@ def path_cmd(
         bool,
         typer.Option("--all", "-a", help="Print every PATH entry in order."),
     ] = False,
+    fix: Annotated[
+        bool,
+        typer.Option("--fix", help="Back up and remove missing/duplicate entries from user PATH."),
+    ] = False,
+    yes: Annotated[
+        bool,
+        typer.Option("--yes", "-y", help="Skip confirmation prompt when using --fix."),
+    ] = False,
     json_out: Annotated[
         bool,
         typer.Option("--json", help="Emit JSON output."),
     ] = False,
 ) -> None:
     """Analyze Windows PATH for missing directories, duplicates, and shadowed binaries."""
+    if fix:
+        _run_fix_flow(dry_run=False, yes=yes, fix_path=True, fix_git=False)
+        return
+
     report = inspect_path()
 
     if json_out:
@@ -421,6 +434,80 @@ def report(
         console.print(f"[green]Report written to[/green] {output}")
     else:
         typer.echo(markdown)
+
+
+def _run_fix_flow(*, dry_run: bool, yes: bool, fix_path: bool, fix_git: bool) -> None:
+    preview = apply_fixes(dry_run=True, fix_path=fix_path, fix_git=fix_git)
+    path_plan = preview.path_plan
+    git_plan = preview.git_plan
+
+    has_path = bool(path_plan and path_plan.has_changes)
+    has_git = bool(git_plan and git_plan.has_changes)
+    if not has_path and not has_git:
+        console.print("[green]Nothing to fix — user PATH and Git settings already look clean.[/green]")
+        return
+
+    if path_plan and path_plan.has_changes:
+        console.print("[bold yellow]User PATH cleanup:[/bold yellow]")
+        for item in path_plan.removed_missing:
+            console.print(f"  - remove missing: {item}")
+        for item in path_plan.removed_duplicates:
+            console.print(f"  - remove duplicate: {item}")
+
+    if git_plan and git_plan.has_changes:
+        console.print("[bold yellow]Git global config:[/bold yellow]")
+        for key, (old_val, new_val) in git_plan.changes.items():
+            console.print(f"  - {key}: `{old_val or 'unset'}` -> `{new_val}`")
+
+    if dry_run:
+        console.print("\n[cyan]Dry run — no changes were applied.[/cyan]")
+        return
+
+    if not yes:
+        confirmed = typer.confirm("Apply these changes (a backup will be saved first)?", default=True)
+        if not confirmed:
+            console.print("Aborted.")
+            raise typer.Exit(code=0)
+
+    result = apply_fixes(dry_run=False, fix_path=fix_path, fix_git=fix_git)
+    if result.backup_file:
+        console.print(f"[dim]Backup saved:[/dim] {result.backup_file}")
+    console.print("[bold green]Fixes applied.[/bold green] Run `wdd fix --rollback` to undo.")
+
+
+@app.command()
+def fix(
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run", help="Preview PATH and Git fixes without applying them."),
+    ] = False,
+    rollback: Annotated[
+        bool,
+        typer.Option("--rollback", help="Restore the most recent PATH/Git backup."),
+    ] = False,
+    no_path: Annotated[
+        bool,
+        typer.Option("--no-path", help="Skip user PATH cleanup."),
+    ] = False,
+    no_git: Annotated[
+        bool,
+        typer.Option("--no-git", help="Skip Git config updates."),
+    ] = False,
+    yes: Annotated[
+        bool,
+        typer.Option("--yes", "-y", help="Apply fixes without confirmation prompt."),
+    ] = False,
+) -> None:
+    """Safely fix user PATH and Git Windows settings with automatic backup and rollback."""
+    if rollback:
+        restored = rollback_last_fix()
+        if restored is None:
+            console.print("[yellow]No backups found to roll back.[/yellow]")
+            raise typer.Exit(code=1)
+        console.print(f"[green]Restored backup:[/green] {restored}")
+        return
+
+    _run_fix_flow(dry_run=dry_run, yes=yes, fix_path=not no_path, fix_git=not no_git)
 
 
 @app.command()

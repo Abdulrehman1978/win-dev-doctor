@@ -15,10 +15,27 @@ def discover_checks(selected_ids: Iterable[str] | None = None) -> list[BaseCheck
     """Import all modules in `win_dev_doctor.checks` and instantiate BaseCheck subclasses."""
     discovered: dict[str, BaseCheck] = {}
 
-    for module_info in pkgutil.iter_modules(checks_pkg.__path__):
-        if module_info.name.startswith("_"):
-            continue
-        module = importlib.import_module(f"{checks_pkg.__name__}.{module_info.name}")
+    module_names = [
+        m.name for m in pkgutil.iter_modules(checks_pkg.__path__) if not m.name.startswith("_")
+    ]
+    if not module_names:
+        module_names = [
+            "caches",
+            "defender",
+            "dev_tools",
+            "env_vars",
+            "git_config",
+            "git_credentials",
+            "long_paths",
+            "node_managers",
+            "path_health",
+            "ports",
+            "symlinks",
+            "wsl",
+        ]
+
+    for name in module_names:
+        module = importlib.import_module(f"{checks_pkg.__name__}.{name}")
         for _, obj in inspect.getmembers(module, inspect.isclass):
             if (
                 issubclass(obj, BaseCheck)

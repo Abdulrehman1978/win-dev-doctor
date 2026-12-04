@@ -45,7 +45,11 @@ wdd check
 wdd check --verbose
 wdd check --only path,env,long-paths,git
 wdd check --json
+wdd check --strict      # Exit with code 1 on WARN or FAIL
 ```
+
+Use `--strict` in CI or pre-commit hooks when warnings should fail the check.
+It also works with `--json`, which still prints the full report.
 
 ### Generate a shareable Markdown or HTML report (auto-redacts username)
 ```powershell

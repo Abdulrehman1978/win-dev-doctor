@@ -135,3 +135,5 @@ Drop a single file in `src/win_dev_doctor/checks/` subclassing `BaseCheck` — t
 ## License
 
 [MIT](LICENSE)
+
+<!-- mcp-name: io.github.reillywalter/win-dev-doctor -->

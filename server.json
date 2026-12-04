@@ -1,0 +1,40 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.reillywalter/win-dev-doctor",
+  "title": "win-dev-doctor",
+  "description": "Fast, modular Windows dev diagnostics CLI and zero-dependency stdio MCP server.",
+  "repository": {
+    "url": "https://github.com/reillywalter/win-dev-doctor",
+    "source": "github"
+  },
+  "version": "0.3.1",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "win-dev-doctor",
+      "version": "0.3.1",
+      "runtimeHint": "uvx",
+      "runtimeArguments": [
+        {
+          "type": "positional",
+          "value": "--from"
+        },
+        {
+          "type": "positional",
+          "value": "win-dev-doctor"
+        },
+        {
+          "type": "positional",
+          "value": "wdd"
+        },
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

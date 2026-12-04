@@ -77,6 +77,10 @@ def check(
         bool,
         typer.Option("--json", help="Emit machine-readable JSON output."),
     ] = False,
+    strict: Annotated[
+        bool,
+        typer.Option("--strict", help="Exit with code 1 if any check warns or fails."),
+    ] = False,
 ) -> None:
     """Run all Windows developer health checks."""
     selected = only.split(",") if only else None
@@ -86,9 +90,13 @@ def check(
         raise typer.Exit(code=1)
 
     results: list[CheckResult] = [chk.run() for chk in checks]
+    counts = {s: sum(1 for r in results if r.status == s) for s in Status}
+    failed = counts[Status.FAIL] > 0 or (strict and counts[Status.WARN] > 0)
 
     if json_out:
         console.print_json(json.dumps([r.to_dict() for r in results], indent=2))
+        if strict and failed:
+            raise typer.Exit(code=1)
         return
 
     table = Table(title=f"win-dev-doctor v{__version__}", show_lines=False, expand=True)
@@ -123,7 +131,6 @@ def check(
                     )
                 )
 
-    counts = {s: sum(1 for r in results if r.status == s) for s in Status}
     console.print(
         f"\nSummary: [green]{counts[Status.OK]} ok[/green], "
         f"[cyan]{counts[Status.INFO]} info[/cyan], "
@@ -131,7 +138,7 @@ def check(
         f"[red]{counts[Status.FAIL]} fail[/red]"
     )
 
-    if counts[Status.FAIL] > 0:
+    if failed:
         raise typer.Exit(code=1)
 
 

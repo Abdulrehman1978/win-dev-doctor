@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
+import pytest
 from typer.testing import CliRunner
 
 from win_dev_doctor.cli import app
+from win_dev_doctor.models import CheckResult, Status
 
 runner = CliRunner()
 
@@ -31,6 +34,27 @@ def test_check_json_subset() -> None:
     data = json.loads(result.stdout)
     assert isinstance(data, list)
     assert [item["id"] for item in data] == ["path", "long-paths"]
+
+
+@pytest.mark.parametrize("json_out", [False, True])
+@pytest.mark.parametrize(
+    "status, expected", [(Status.OK, 0), (Status.INFO, 0), (Status.WARN, 1), (Status.FAIL, 1)]
+)
+def test_check_strict_exit_code(monkeypatch, json_out: bool, status: Status, expected: int) -> None:
+    finding = CheckResult(
+        check_id="stub", name="Stub", category="test", status=status, summary="Example finding"
+    )
+    check = SimpleNamespace(run=lambda: finding)
+    monkeypatch.setattr("win_dev_doctor.cli.discover_checks", lambda selected: [check])
+
+    output_args = ["--json"] if json_out else []
+    strict_result = runner.invoke(app, ["check", "--strict", *output_args])
+    default_result = runner.invoke(app, ["check", *output_args])
+
+    assert strict_result.exit_code == expected
+    assert default_result.exit_code == int(not json_out and status == Status.FAIL)
+    if json_out:
+        assert json.loads(strict_result.stdout) == [finding.to_dict()]
 
 
 def test_path_json() -> None:

@@ -411,6 +411,13 @@ def report(
         bool,
         typer.Option("--redact/--no-redact", help="Mask local username in paths for safe sharing."),
     ] = True,
+    only: Annotated[
+        str | None,
+        typer.Option(
+            "--only",
+            help="Comma-separated list of check IDs to run (e.g. path,long-paths,git).",
+        ),
+    ] = None,
 ) -> None:
     """Generate a shareable Markdown or standalone HTML diagnostic report."""
     chosen = (fmt or "").strip().lower()
@@ -422,7 +429,10 @@ def report(
         console.print(f"[red]Unsupported format '{chosen}'. Use 'md' or 'html'.[/red]")
         raise typer.Exit(code=2)
 
-    checks = discover_checks()
+    checks = discover_checks(selected_ids=only.split(",") if only else None)
+    if not checks:
+        console.print("[red]No matching checks found.[/red] Run `wdd list` to see available IDs.")
+        raise typer.Exit(code=1)
     results = [chk.run() for chk in checks]
     rendered = (
         render_html_report(results, redact=redact)

@@ -10,7 +10,7 @@
 [![Glama MCP Server](https://img.shields.io/badge/Glama-MCP%20Server-6366f1.svg)](https://glama.ai/mcp/servers/reillywalter/win-dev-doctor)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-![win-dev-doctor terminal demo](assets/demo.svg)
+![win-dev-doctor terminal demo](https://raw.githubusercontent.com/reillywalter/win-dev-doctor/main/assets/demo.svg)
 
 ## Why?
 

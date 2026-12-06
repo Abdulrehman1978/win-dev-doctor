@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 import platform
+import time
 from pathlib import Path
 from typing import Annotated
 
 import typer
 from rich.console import Console
+from rich.live import Live
 from rich.panel import Panel
 from rich.table import Table
 
@@ -196,6 +198,19 @@ def list_checks(
     console.print(table)
 
 
+def _build_ports_table(entries: list, *, all_ports: bool, port: int | None) -> Table:
+    title = "Listening TCP Ports" if all_ports or port else "Listening Dev Ports (use --all for all)"
+    table = Table(title=title, expand=True)
+    table.add_column("Port", style="bold cyan", justify="right", no_wrap=True)
+    table.add_column("Bind", no_wrap=True)
+    table.add_column("PID", justify="right", no_wrap=True)
+    table.add_column("Process", style="bold")
+    table.add_column("Executable", overflow="fold")
+    for e in entries:
+        table.add_row(str(e.port), e.address, str(e.pid), e.process_name, e.exe or "-")
+    return table
+
+
 @app.command()
 def ports(
     all_ports: Annotated[
@@ -210,9 +225,43 @@ def ports(
         bool,
         typer.Option("--json", help="Emit JSON output."),
     ] = False,
+    watch: Annotated[
+        bool,
+        typer.Option("--watch", "-w", help="Live-refresh listening ports in the terminal."),
+    ] = False,
+    interval: Annotated[
+        float,
+        typer.Option("--interval", help="Refresh interval in seconds when using --watch."),
+    ] = 2.0,
 ) -> None:
     """Inspect active listening TCP ports and owning processes."""
     dev_only = not all_ports and port is None
+    if watch:
+        if json_out:
+            console.print("[red]--watch cannot be combined with --json.[/red]")
+            raise typer.Exit(code=2)
+        with Live(console=console, refresh_per_second=2) as live:
+            try:
+                while True:
+                    entries = list_listening_ports(dev_only=dev_only, port_filter=port)
+                    if entries:
+                        live.update(_build_ports_table(entries, all_ports=all_ports, port=port))
+                    else:
+                        scope = (
+                            f"port {port}"
+                            if port is not None
+                            else ("any port" if all_ports else "common dev ports")
+                        )
+                        live.update(
+                            Panel(
+                                f"[green]No listening processes found on {scope}.[/green]",
+                                title="Port Monitor",
+                            )
+                        )
+                    time.sleep(max(0.2, interval))
+            except KeyboardInterrupt:
+                return
+
     entries = list_listening_ports(dev_only=dev_only, port_filter=port)
 
     if json_out:
@@ -236,18 +285,7 @@ def ports(
             console.print("Tip: pass `--all` to inspect every listening TCP port.")
         return
 
-    title = "Listening TCP Ports" if all_ports or port else "Listening Dev Ports (use --all for all)"
-    table = Table(title=title, expand=True)
-    table.add_column("Port", style="bold cyan", justify="right", no_wrap=True)
-    table.add_column("Bind", no_wrap=True)
-    table.add_column("PID", justify="right", no_wrap=True)
-    table.add_column("Process", style="bold")
-    table.add_column("Executable", overflow="fold")
-
-    for e in entries:
-        table.add_row(str(e.port), e.address, str(e.pid), e.process_name, e.exe or "-")
-
-    console.print(table)
+    console.print(_build_ports_table(entries, all_ports=all_ports, port=port))
 
 
 @app.command()
@@ -656,6 +694,55 @@ def setup(
 
     if errors:
         raise typer.Exit(code=1)
+
+
+@app.command()
+def config(
+    json_out: Annotated[
+        bool,
+        typer.Option("--json", help="Emit JSON output."),
+    ] = False,
+) -> None:
+    """Show detected AI MCP clients, registration status, and config paths."""
+    rows = []
+    for cid in CLIENTS:
+        preview = configure_client(cid, dry_run=True)
+        exists = preview.config_path.exists()
+        registered = exists and preview.status == "unchanged"
+        status_text = (
+            "error"
+            if preview.status == "error"
+            else ("registered" if registered else ("not registered" if exists else "not found"))
+        )
+        rows.append(
+            {
+                "id": cid,
+                "name": preview.client_name,
+                "exists": exists,
+                "registered": registered,
+                "status": status_text,
+                "path": str(preview.config_path),
+                "error": preview.error,
+            }
+        )
+
+    if json_out:
+        typer.echo(json.dumps(rows, indent=2))
+        return
+
+    table = Table(title="MCP Client Configs", expand=True)
+    table.add_column("Client", style="bold cyan", no_wrap=True)
+    table.add_column("Exists", no_wrap=True)
+    table.add_column("win-dev-doctor", no_wrap=True)
+    table.add_column("Config Path", overflow="fold")
+    for r in rows:
+        reg_label = (
+            "[red]error[/red]"
+            if r["error"]
+            else ("[green]registered[/green]" if r["registered"] else "[yellow]not registered[/yellow]")
+        )
+        table.add_row(r["name"], "yes" if r["exists"] else "no", reg_label, r["path"])
+    console.print(table)
 
 
 @app.command()

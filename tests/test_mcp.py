@@ -79,3 +79,36 @@ def test_mcp_stdio_loop() -> None:
     assert len(lines) == 2
     assert lines[0] == {"jsonrpc": "2.0", "id": 10, "result": {}}
     assert lines[1]["error"]["code"] == -32601
+
+
+def test_mcp_preview_fixes_and_generate_report(tmp_path) -> None:
+    preview_resp = handle_jsonrpc_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 20,
+            "method": "tools/call",
+            "params": {"name": "preview_fixes", "arguments": {}},
+        }
+    )
+    assert preview_resp is not None
+    preview_data = json.loads(preview_resp["result"]["content"][0]["text"])
+    assert preview_data["dry_run"] is True
+    assert "path_plan" in preview_data
+    assert "git_plan" in preview_data
+
+    out_html = tmp_path / "mcp-report.html"
+    report_resp = handle_jsonrpc_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 21,
+            "method": "tools/call",
+            "params": {
+                "name": "generate_report",
+                "arguments": {"format": "html", "only": "path,git", "output_path": str(out_html)},
+            },
+        }
+    )
+    assert report_resp is not None
+    report_data = json.loads(report_resp["result"]["content"][0]["text"])
+    assert report_data["format"] == "html"
+    assert "<!DOCTYPE html>" in out_html.read_text(encoding="utf-8")

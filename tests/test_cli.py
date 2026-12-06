@@ -299,3 +299,22 @@ def test_setup_dry_run_explicit_client(tmp_path, monkeypatch) -> None:
     assert result.exit_code == 0
     assert "added" in result.stdout
     assert not (tmp_path / ".mcp.json").exists()
+
+
+def test_config_json_lists_supported_clients(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["config", "--json"])
+    assert result.exit_code == 0
+    payload = json.loads(result.stdout)
+    ids = {item["id"] for item in payload}
+    assert {"claude-desktop", "claude-code", "cursor", "vscode"}.issubset(ids)
+
+
+def test_ports_watch_runs_one_cycle(monkeypatch) -> None:
+    def _stop(_secs: float) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("win_dev_doctor.cli.list_listening_ports", lambda **kwargs: [])
+    monkeypatch.setattr("win_dev_doctor.cli.time.sleep", _stop)
+    result = runner.invoke(app, ["ports", "--watch", "--interval", "0.2"])
+    assert result.exit_code == 0

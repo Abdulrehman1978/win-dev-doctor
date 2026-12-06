@@ -10,7 +10,9 @@ from win_dev_doctor import __version__
 from win_dev_doctor.checks.caches import clean_cache_dir, format_bytes, scan_caches
 from win_dev_doctor.checks.path_health import inspect_path
 from win_dev_doctor.checks.ports import kill_port, list_listening_ports
+from win_dev_doctor.fixer import apply_fixes
 from win_dev_doctor.registry import discover_checks
+from win_dev_doctor.reporter import render_html_report, render_markdown_report
 
 SUPPORTED_PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 
@@ -93,6 +95,57 @@ MCP_TOOLS: list[dict[str, Any]] = [
                 "dry_run": {
                     "type": "boolean",
                     "description": "Preview only without deleting files (default: true).",
+                },
+            },
+        },
+    },
+    {
+        "name": "preview_fixes",
+        "title": "Preview Safe PATH & Git Fixes",
+        "description": (
+            "Dry-run preview of safe user PATH cleanup (missing/duplicate entries) "
+            "and recommended Windows Git settings without modifying anything."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "fix_path": {
+                    "type": "boolean",
+                    "description": "Include user PATH cleanup preview (default: true).",
+                },
+                "fix_git": {
+                    "type": "boolean",
+                    "description": "Include recommended Git config preview (default: true).",
+                },
+            },
+        },
+    },
+    {
+        "name": "generate_report",
+        "title": "Generate Diagnostic Report",
+        "description": (
+            "Generate a shareable Markdown or standalone HTML diagnostic report "
+            "with local usernames redacted by default."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "format": {
+                    "type": "string",
+                    "enum": ["md", "html"],
+                    "description": "Report format: 'md' (default) or 'html'.",
+                },
+                "only": {
+                    "type": "string",
+                    "description": "Optional comma-separated check IDs (e.g. 'path,git,ports').",
+                },
+                "redact": {
+                    "type": "boolean",
+                    "description": "Mask local username in paths (default: true).",
+                },
+                "output_path": {
+                    "type": "string",
+                    "description": "Optional file path to write the report instead of returning full text.",
                 },
             },
         },
@@ -208,6 +261,57 @@ def call_mcp_tool(name: str, arguments: dict[str, Any] | None = None) -> dict[st
                 }
             )
         return _text_result({"dry_run": False, "cleaned": cleaned})
+
+    if name == "preview_fixes":
+        fix_path = bool(args.get("fix_path", True))
+        fix_git = bool(args.get("fix_git", True))
+        outcome = apply_fixes(dry_run=True, fix_path=fix_path, fix_git=fix_git)
+        return _text_result(
+            {
+                "dry_run": True,
+                "path_plan": {
+                    "has_changes": outcome.path_plan.has_changes,
+                    "removed_missing": outcome.path_plan.removed_missing,
+                    "removed_duplicates": outcome.path_plan.removed_duplicates,
+                }
+                if outcome.path_plan
+                else None,
+                "git_plan": {
+                    "has_changes": outcome.git_plan.has_changes,
+                    "changes": {
+                        k: {"from": old, "to": new} for k, (old, new) in outcome.git_plan.changes.items()
+                    },
+                }
+                if outcome.git_plan
+                else None,
+            }
+        )
+
+    if name == "generate_report":
+        fmt = str(args.get("format", "md")).strip().lower()
+        if fmt not in {"md", "html"}:
+            return _text_result(f"Unsupported format '{fmt}'. Use 'md' or 'html'.", is_error=True)
+        only = args.get("only")
+        selected = [s.strip() for s in str(only).split(",") if s.strip()] if only else None
+        checks = discover_checks(selected)
+        if not checks:
+            return _text_result("No matching checks found.", is_error=True)
+        redact = bool(args.get("redact", True))
+        results = [c.run() for c in checks]
+        rendered = (
+            render_html_report(results, redact=redact)
+            if fmt == "html"
+            else render_markdown_report(results, redact=redact)
+        )
+        output_path = args.get("output_path")
+        if output_path:
+            from pathlib import Path
+
+            out = Path(str(output_path))
+            out.write_text(rendered, encoding="utf-8")
+            payload = {"format": fmt, "output_path": str(out), "bytes": len(rendered.encode("utf-8"))}
+            return _text_result(payload)
+        return _text_result(rendered)
 
     return _text_result(f"Unknown tool: {name}", is_error=True)
 

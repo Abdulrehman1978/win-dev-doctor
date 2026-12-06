@@ -164,6 +164,31 @@ def test_version_verbose_shows_diagnostic_details(monkeypatch) -> None:
     assert "Checks: 2" in result.stdout
 
 
+def test_version_json(monkeypatch) -> None:
+    monkeypatch.setattr("win_dev_doctor.cli.discover_checks", lambda: [object(), object(), object()])
+    monkeypatch.setattr("win_dev_doctor.cli.platform.python_version", lambda: "3.12.1")
+    monkeypatch.setattr("win_dev_doctor.cli.platform.platform", lambda: "Windows-11-10.0.26100-SP0")
+
+    result = runner.invoke(app, ["version", "--json"])
+
+    assert result.exit_code == 0
+    assert json.loads(result.stdout) == {
+        "version": __version__,
+        "python": "3.12.1",
+        "platform": "Windows-11-10.0.26100-SP0",
+        "checks": 3,
+    }
+
+
+def test_version_json_ignores_verbose(monkeypatch) -> None:
+    monkeypatch.setattr("win_dev_doctor.cli.discover_checks", lambda: [])
+
+    result = runner.invoke(app, ["version", "--json", "--verbose"])
+
+    assert result.exit_code == 0
+    assert json.loads(result.stdout)["checks"] == 0
+
+
 def test_list_command() -> None:
     result = runner.invoke(app, ["list"])
     assert result.exit_code == 0

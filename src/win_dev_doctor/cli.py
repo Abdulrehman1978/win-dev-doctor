@@ -88,8 +88,20 @@ def version(
         bool,
         typer.Option("--verbose", "-v", help="Show Python, platform, and discovered check count."),
     ] = False,
+    json_out: Annotated[
+        bool,
+        typer.Option("--json", help="Emit version, Python, platform, and check count as JSON."),
+    ] = False,
 ) -> None:
     """Show the win-dev-doctor version and optional diagnostic details."""
+    if json_out:
+        typer.echo(json.dumps({
+            "version": __version__,
+            "python": platform.python_version(),
+            "platform": platform.platform(),
+            "checks": len(discover_checks()),
+        }, indent=2))
+        return
     console.print(f"win-dev-doctor {__version__}")
     if verbose:
         console.print(f"Python: {platform.python_version()}")

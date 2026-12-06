@@ -92,8 +92,15 @@ def version(
         bool,
         typer.Option("--json", help="Emit version, Python, platform, and check count as JSON."),
     ] = False,
+    short: Annotated[
+        bool,
+        typer.Option("--short", help="Print only the bare semantic version string."),
+    ] = False,
 ) -> None:
     """Show the win-dev-doctor version and optional diagnostic details."""
+    if short:
+        typer.echo(__version__)
+        return
     if json_out:
         typer.echo(json.dumps({
             "version": __version__,

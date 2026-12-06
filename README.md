@@ -39,6 +39,14 @@ pip install win-dev-doctor
 
 ## Usage
 
+### List available checks
+```powershell
+wdd list             # Human-readable table
+wdd list --json      # JSON array: id, category, name, description
+```
+
+Listing shows registered check metadata without running the diagnostics.
+
 ### Run all health checks
 ```powershell
 wdd check

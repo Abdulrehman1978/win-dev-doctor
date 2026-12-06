@@ -15,6 +15,32 @@ from win_dev_doctor.models import CheckResult, Status
 runner = CliRunner()
 
 
+def test_list_json_metadata_without_running_checks(monkeypatch) -> None:
+    check = SimpleNamespace(
+        id="example", category="toolchain", name="Example Check",
+        description='A "quoted" description with [brackets].',
+        run=lambda: pytest.fail("Listing must not run diagnostics"),
+    )
+    monkeypatch.setattr("win_dev_doctor.cli.discover_checks", lambda: [check])
+
+    result = runner.invoke(app, ["list", "--json"])
+
+    assert result.exit_code == 0
+    assert json.loads(result.stdout) == [{
+        "id": "example", "category": "toolchain", "name": "Example Check",
+        "description": 'A "quoted" description with [brackets].',
+    }]
+
+
+def test_list_json_empty_registry(monkeypatch) -> None:
+    monkeypatch.setattr("win_dev_doctor.cli.discover_checks", lambda: [])
+
+    result = runner.invoke(app, ["list", "--json"])
+
+    assert result.exit_code == 0
+    assert json.loads(result.stdout) == []
+
+
 def test_version_flag() -> None:
     result = runner.invoke(app, ["--version"])
     assert result.exit_code == 0

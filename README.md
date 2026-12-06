@@ -43,6 +43,7 @@ pip install win-dev-doctor
 ```powershell
 wdd list             # Human-readable table
 wdd list --json      # JSON array: id, category, name, description
+wdd list --category toolchain  # Only checks in one category (works with --json)
 ```
 
 Listing shows registered check metadata without running the diagnostics.

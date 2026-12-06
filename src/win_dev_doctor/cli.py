@@ -232,9 +232,16 @@ def list_checks(
         bool,
         typer.Option("--json", help="Emit registered check metadata as JSON without running checks."),
     ] = False,
+    category: Annotated[
+        str | None,
+        typer.Option("--category", help="Only list checks in this category (e.g. toolchain, windows)."),
+    ] = None,
 ) -> None:
     """List all auto-discovered diagnostic checks."""
     checks = discover_checks()
+    if category is not None:
+        wanted = category.strip().lower()
+        checks = [chk for chk in checks if chk.category.lower() == wanted]
     if json_out:
         typer.echo(json.dumps([
             {"id": chk.id, "category": chk.category, "name": chk.name, "description": chk.description}

@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import pytest
 
-from win_dev_doctor.checks import excluded_ports, long_paths, wsl
+from win_dev_doctor.checks import disk_space, excluded_ports, long_paths, wsl
 from win_dev_doctor.models import Status
 
 
 @pytest.mark.parametrize(
     "module, check_cls",
     [
+        (disk_space, disk_space.DiskSpaceCheck),
         (excluded_ports, excluded_ports.ExcludedPortsCheck),
         (long_paths, long_paths.LongPathsCheck),
         (wsl, wsl.WslCheck),

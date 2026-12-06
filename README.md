@@ -151,6 +151,7 @@ Or if `wdd` is already installed globally (`uv tool install win-dev-doctor`):
 | `wsl` | windows | WSL availability and installed Linux distros |
 | `ports` | runtime | Active processes occupying common local dev ports |
 | `caches` | disk | Reclaimable disk space across package manager caches |
+| `disk-space` | disk | Warns below 10 GB free on the Windows system or current workspace drive |
 | `defender` | performance | Windows Defender exclusions for common dev folders |
 
 ## Contributing (1 File = 1 Check)

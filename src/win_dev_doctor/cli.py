@@ -606,6 +606,10 @@ def report(
             help="Write a zip bundle with redacted HTML, Markdown, checks JSON, and PATH dump.",
         ),
     ] = None,
+    quiet: Annotated[
+        bool,
+        typer.Option("--quiet", "-q", help="Suppress status console output when writing to a file."),
+    ] = False,
 ) -> None:
     """Generate a shareable Markdown or standalone HTML diagnostic report."""
     chosen = (fmt or "").strip().lower()
@@ -632,7 +636,8 @@ def report(
             "shadows": path_report.shadows,
         }
         export_diagnostic_bundle(bundle, results, path_data, redact=redact)
-        console.print(f"[green]Diagnostic bundle written to[/green] {bundle}")
+        if not quiet:
+            console.print(f"[green]Diagnostic bundle written to[/green] {bundle}")
         if output is None:
             return
 
@@ -644,7 +649,8 @@ def report(
 
     if output is not None:
         output.write_text(rendered, encoding="utf-8")
-        console.print(f"[green]Report written to[/green] {output}")
+        if not quiet:
+            console.print(f"[green]Report written to[/green] {output}")
     else:
         typer.echo(rendered)
 

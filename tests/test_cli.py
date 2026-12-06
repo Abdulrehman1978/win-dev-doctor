@@ -449,6 +449,65 @@ def test_report_html_subset(tmp_path) -> None:
     assert "Active Dev Ports" not in content
 
 
+@pytest.mark.parametrize("flag", ["--quiet", "-q"])
+def test_report_quiet_suppresses_output_message(tmp_path, monkeypatch, flag: str) -> None:
+    finding = CheckResult(
+        check_id="stub", name="Stub Check", category="test", status=Status.OK, summary="All good"
+    )
+    monkeypatch.setattr(
+        "win_dev_doctor.cli.discover_checks",
+        lambda selected_ids=None: [SimpleNamespace(run=lambda: finding)],
+    )
+    out_file = tmp_path / "doctor.md"
+
+    quiet_result = runner.invoke(app, ["report", "--output", str(out_file), flag])
+    assert quiet_result.exit_code == 0
+    assert quiet_result.stdout == ""
+    content = out_file.read_text(encoding="utf-8")
+    assert "# win-dev-doctor Report" in content
+    assert "Stub Check" in content
+
+    normal_result = runner.invoke(app, ["report", "--output", str(out_file)])
+    assert normal_result.exit_code == 0
+    assert "Report written to" in normal_result.stdout
+
+
+@pytest.mark.parametrize("flag", ["--quiet", "-q"])
+def test_report_quiet_suppresses_bundle_message(tmp_path, monkeypatch, flag: str) -> None:
+    finding = CheckResult(
+        check_id="stub", name="Stub Check", category="test", status=Status.OK, summary="All good"
+    )
+    monkeypatch.setattr(
+        "win_dev_doctor.cli.discover_checks",
+        lambda selected_ids=None: [SimpleNamespace(run=lambda: finding)],
+    )
+    monkeypatch.setattr(
+        "win_dev_doctor.cli.inspect_path",
+        lambda: SimpleNamespace(entries=[], missing=[], duplicates=[], shadows={}),
+    )
+    bundle_path = tmp_path / "diag.zip"
+
+    result = runner.invoke(app, ["report", "--bundle", str(bundle_path), flag])
+    assert result.exit_code == 0
+    assert result.stdout == ""
+    assert bundle_path.exists()
+
+
+def test_report_quiet_keeps_stdout_report_without_output(monkeypatch) -> None:
+    finding = CheckResult(
+        check_id="stub", name="Stub Check", category="test", status=Status.OK, summary="All good"
+    )
+    monkeypatch.setattr(
+        "win_dev_doctor.cli.discover_checks",
+        lambda selected_ids=None: [SimpleNamespace(run=lambda: finding)],
+    )
+
+    result = runner.invoke(app, ["report", "--quiet"])
+    assert result.exit_code == 0
+    assert "# win-dev-doctor Report" in result.stdout
+    assert "Stub Check" in result.stdout
+
+
 def test_setup_dry_run_explicit_client(tmp_path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(app, ["setup", "--client", "claude-code", "--dry-run"])

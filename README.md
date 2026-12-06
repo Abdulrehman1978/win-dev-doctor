@@ -57,7 +57,7 @@ wdd check --json
 wdd check --strict      # Exit with code 1 on WARN or FAIL
 ```
 
-Use `--strict` in CI or pre-commit hooks when warnings should fail the check.
+Use `--strict` (or its alias `--fail-on-warn`) in CI or pre-commit hooks when warnings should fail the check.
 It also works with `--json`, which still prints the full report.
 
 ### Generate a shareable Markdown or HTML report (auto-redacts username)

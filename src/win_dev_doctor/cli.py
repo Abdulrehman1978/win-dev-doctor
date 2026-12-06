@@ -40,6 +40,25 @@ STATUS_BADGE: dict[Status, str] = {
     Status.FAIL: "[bold red]FAIL[/bold red]",
 }
 
+_STATUS_SORT_RANK: dict[Status, int] = {
+    Status.FAIL: 0,
+    Status.WARN: 1,
+    Status.INFO: 2,
+    Status.OK: 3,
+}
+_VALID_SORT_MODES = ("default", "status", "name")
+
+
+def _sort_check_pairs(
+    pairs: list[tuple[CheckResult, float]],
+    sort_by: str,
+) -> list[tuple[CheckResult, float]]:
+    if sort_by == "status":
+        return sorted(pairs, key=lambda item: (_STATUS_SORT_RANK[item[0].status], item[0].name.lower()))
+    if sort_by == "name":
+        return sorted(pairs, key=lambda item: (item[0].name.lower(), item[0].check_id.lower()))
+    return pairs
+
 
 def _version_callback(value: bool) -> None:
     if value:
@@ -111,8 +130,19 @@ def check(
         bool,
         typer.Option("--benchmark", help="Measure and display per-check execution latency (ms)."),
     ] = False,
+    sort_by: Annotated[
+        str,
+        typer.Option("--sort", help="Sort check results by 'default', 'status', or 'name'."),
+    ] = "default",
 ) -> None:
     """Run all Windows developer health checks."""
+    sort_mode = sort_by.strip().lower()
+    if sort_mode not in _VALID_SORT_MODES:
+        raise typer.BadParameter(
+            f"Invalid sort mode '{sort_by}'. Choose from: {', '.join(_VALID_SORT_MODES)}.",
+            param_hint="--sort",
+        )
+
     output = Console(color_system=None) if no_color else console
     selected = only.split(",") if only else None
     checks = discover_checks(selected)
@@ -120,12 +150,15 @@ def check(
         output.print("[red]No matching checks found.[/red] Run `wdd list` to see available IDs.")
         raise typer.Exit(code=1)
 
-    results: list[CheckResult] = []
-    timings_ms: list[float] = []
+    pairs: list[tuple[CheckResult, float]] = []
     for chk in checks:
         t0 = time.perf_counter()
-        results.append(chk.run())
-        timings_ms.append(round((time.perf_counter() - t0) * 1000, 2))
+        res = chk.run()
+        pairs.append((res, round((time.perf_counter() - t0) * 1000, 2)))
+
+    pairs = _sort_check_pairs(pairs, sort_mode)
+    results = [res for res, _ in pairs]
+    timings_ms = [ms for _, ms in pairs]
     counts = {s: sum(1 for r in results if r.status == s) for s in Status}
     failed = counts[Status.FAIL] > 0 or (strict and counts[Status.WARN] > 0)
 

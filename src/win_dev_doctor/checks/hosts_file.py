@@ -17,7 +17,7 @@ _LOOPBACK_HOSTS = frozenset({"localhost"})
 def default_hosts_path() -> Path:
     """Return the platform's default hosts file path."""
     if sys.platform == "win32":
-        system_root = os.environ.get("SystemRoot", r"C:\Windows")
+        system_root = os.environ.get("SYSTEMROOT", r"C:\Windows")
         return Path(system_root) / "System32" / "drivers" / "etc" / "hosts"
     return Path("/etc/hosts")
 
@@ -137,7 +137,9 @@ class HostsFileCheck(BaseCheck):
                 status = Status.FAIL
                 for host, ip in bad_localhost:
                     details.append(f"Suspicious hosts entry: {host} -> {ip} (expected loopback)")
-                fix_hints.append(f"Edit {hosts_path} (as Administrator) to remove non-loopback localhost rows.")
+                fix_hints.append(
+                    f"Edit {hosts_path} (as Administrator) to remove non-loopback localhost rows."
+                )
             if duplicates:
                 if status == Status.OK:
                     status = Status.WARN

@@ -88,8 +88,20 @@ def version(
         bool,
         typer.Option("--verbose", "-v", help="Show Python, platform, and discovered check count."),
     ] = False,
+    json_out: Annotated[
+        bool,
+        typer.Option("--json", help="Emit version, Python, platform, and check count as JSON."),
+    ] = False,
 ) -> None:
     """Show the win-dev-doctor version and optional diagnostic details."""
+    if json_out:
+        typer.echo(json.dumps({
+            "version": __version__,
+            "python": platform.python_version(),
+            "platform": platform.platform(),
+            "checks": len(discover_checks()),
+        }, indent=2))
+        return
     console.print(f"win-dev-doctor {__version__}")
     if verbose:
         console.print(f"Python: {platform.python_version()}")
@@ -247,12 +259,19 @@ def list_checks(
         str | None,
         typer.Option("--category", help="Only list checks in this category (e.g. toolchain, windows)."),
     ] = None,
+    count: Annotated[
+        bool,
+        typer.Option("--count", help="Print only the number of registered checks."),
+    ] = False,
 ) -> None:
     """List all auto-discovered diagnostic checks."""
     checks = discover_checks()
     if category is not None:
         wanted = category.strip().lower()
         checks = [chk for chk in checks if chk.category.lower() == wanted]
+    if count:
+        typer.echo(len(checks))
+        return
     if json_out:
         typer.echo(json.dumps([
             {"id": chk.id, "category": chk.category, "name": chk.name, "description": chk.description}

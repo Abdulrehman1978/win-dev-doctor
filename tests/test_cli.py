@@ -342,3 +342,46 @@ def test_check_benchmark_json_includes_duration_ms() -> None:
     assert len(payload) == 1
     assert isinstance(payload[0]["duration_ms"], float)
     assert payload[0]["duration_ms"] >= 0
+
+
+def _make_stub_checks() -> list[SimpleNamespace]:
+    items = [
+        CheckResult(check_id="alpha-ok", name="Alpha OK", category="test", status=Status.OK, summary="ok"),
+        CheckResult(check_id="zeta-warn", name="Zeta Warn", category="test", status=Status.WARN, summary="warn"),
+        CheckResult(check_id="mid-fail", name="Mid Fail", category="test", status=Status.FAIL, summary="fail"),
+        CheckResult(check_id="beta-info", name="Beta Info", category="test", status=Status.INFO, summary="info"),
+    ]
+    return [SimpleNamespace(run=lambda r=res: r) for res in items]
+
+
+@pytest.mark.parametrize(
+    ("sort_arg", "expected_ids"),
+    [
+        ("default", ["alpha-ok", "zeta-warn", "mid-fail", "beta-info"]),
+        ("status", ["mid-fail", "zeta-warn", "beta-info", "alpha-ok"]),
+        ("name", ["alpha-ok", "beta-info", "mid-fail", "zeta-warn"]),
+    ],
+)
+def test_check_sort_orders_json_and_table(monkeypatch, sort_arg: str, expected_ids: list[str]) -> None:
+    monkeypatch.setattr("win_dev_doctor.cli.discover_checks", lambda selected: _make_stub_checks())
+
+    json_res = runner.invoke(app, ["check", "--sort", sort_arg, "--json"])
+    assert json_res.exit_code == 0
+    assert [item["id"] for item in json.loads(json_res.stdout)] == expected_ids
+
+    table_res = runner.invoke(app, ["check", "--sort", sort_arg, "--no-color"])
+    assert table_res.exit_code == 1  # mid-fail is Status.FAIL
+    names_in_order = {
+        "alpha-ok": "Alpha OK",
+        "zeta-warn": "Zeta Warn",
+        "mid-fail": "Mid Fail",
+        "beta-info": "Beta Info",
+    }
+    positions = [table_res.stdout.index(names_in_order[cid]) for cid in expected_ids]
+    assert positions == sorted(positions)
+
+
+def test_check_sort_rejects_invalid_mode() -> None:
+    result = runner.invoke(app, ["check", "--sort", "bogus"])
+    assert result.exit_code != 0
+    assert "Invalid sort mode" in result.output

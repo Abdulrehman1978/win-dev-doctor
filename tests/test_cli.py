@@ -42,6 +42,42 @@ def test_list_json_empty_registry(monkeypatch) -> None:
     assert json.loads(result.stdout) == []
 
 
+def _two_category_checks() -> list[SimpleNamespace]:
+    return [
+        SimpleNamespace(id="rust", category="toolchain", name="Rust Check", description="Rust"),
+        SimpleNamespace(id="long-paths", category="windows", name="Long Paths", description="Paths"),
+    ]
+
+
+@pytest.mark.parametrize("value", ["toolchain", "Toolchain"])
+def test_list_category_filters_json(monkeypatch, value: str) -> None:
+    monkeypatch.setattr("win_dev_doctor.cli.discover_checks", _two_category_checks)
+
+    result = runner.invoke(app, ["list", "--category", value, "--json"])
+
+    assert result.exit_code == 0
+    assert [item["id"] for item in json.loads(result.stdout)] == ["rust"]
+
+
+def test_list_category_filters_table(monkeypatch) -> None:
+    monkeypatch.setattr("win_dev_doctor.cli.discover_checks", _two_category_checks)
+
+    result = runner.invoke(app, ["list", "--category", "windows"])
+
+    assert result.exit_code == 0
+    assert "long-paths" in result.stdout
+    assert "rust" not in result.stdout
+
+
+def test_list_unknown_category_is_empty(monkeypatch) -> None:
+    monkeypatch.setattr("win_dev_doctor.cli.discover_checks", _two_category_checks)
+
+    result = runner.invoke(app, ["list", "--category", "nope", "--json"])
+
+    assert result.exit_code == 0
+    assert json.loads(result.stdout) == []
+
+
 @pytest.mark.parametrize("command", ["check", "path"])
 def test_no_color_disables_forced_ansi_without_changing_default(monkeypatch, command) -> None:
     monkeypatch.setattr("win_dev_doctor.cli.console", Console(force_terminal=True, width=80))

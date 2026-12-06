@@ -56,6 +56,7 @@ wdd check --verbose
 wdd check --only path,env,long-paths,git
 wdd check --json
 wdd check --strict      # Exit with code 1 on WARN or FAIL
+wdd check --summary-only  # Only the final ok/info/warn/fail line
 ```
 
 Use `--strict` (or its alias `--fail-on-warn`) in CI or pre-commit hooks when warnings should fail the check.

@@ -217,6 +217,26 @@ def test_version_json_ignores_verbose(monkeypatch) -> None:
     assert json.loads(result.stdout)["checks"] == 0
 
 
+def test_version_short() -> None:
+    result = runner.invoke(app, ["version", "--short"])
+
+    assert result.exit_code == 0
+    assert result.stdout == f"{__version__}\n"
+
+
+@pytest.mark.parametrize("extra_flag", ["--verbose", "--json"])
+def test_version_short_takes_precedence(monkeypatch, extra_flag: str) -> None:
+    monkeypatch.setattr(
+        "win_dev_doctor.cli.discover_checks",
+        lambda: pytest.fail("--short must not discover checks"),
+    )
+
+    result = runner.invoke(app, ["version", "--short", extra_flag])
+
+    assert result.exit_code == 0
+    assert result.stdout == f"{__version__}\n"
+
+
 def test_list_command() -> None:
     result = runner.invoke(app, ["list"])
     assert result.exit_code == 0
@@ -255,6 +275,50 @@ def test_check_strict_exit_code(
     assert default_result.exit_code == int(not json_out and status == Status.FAIL)
     if json_out:
         assert json.loads(strict_result.stdout) == [finding.to_dict()]
+
+
+def _summary_only_checks(statuses: list[Status]) -> list[SimpleNamespace]:
+    return [
+        SimpleNamespace(
+            run=lambda status=status, i=i: CheckResult(
+                check_id=f"stub-{i}", name=f"Stub {i}", category="test", status=status,
+                summary=f"Finding {i}", details=["detail line"], fix_hint="Do something",
+            )
+        )
+        for i, status in enumerate(statuses)
+    ]
+
+
+def test_check_summary_only_prints_just_the_summary_line(monkeypatch) -> None:
+    checks = _summary_only_checks([Status.OK, Status.OK, Status.INFO, Status.WARN])
+    monkeypatch.setattr("win_dev_doctor.cli.discover_checks", lambda selected: checks)
+
+    result = runner.invoke(app, ["check", "--summary-only", "--no-color", "--verbose"])
+
+    assert result.exit_code == 0
+    assert result.stdout == "Summary: 2 ok, 1 info, 1 warn, 0 fail\n"
+
+
+@pytest.mark.parametrize(
+    ("args", "statuses", "expected"),
+    [
+        ([], [Status.OK, Status.FAIL], 1),
+        ([], [Status.WARN], 0),
+        (["--strict"], [Status.WARN], 1),
+        (["--strict"], [Status.OK, Status.INFO], 0),
+    ],
+)
+def test_check_summary_only_keeps_exit_code(
+    monkeypatch, args: list[str], statuses: list[Status], expected: int
+) -> None:
+    checks = _summary_only_checks(statuses)
+    monkeypatch.setattr("win_dev_doctor.cli.discover_checks", lambda selected: checks)
+
+    result = runner.invoke(app, ["check", "--summary-only", "--no-color", *args])
+
+    assert result.exit_code == expected
+    assert result.stdout.startswith("Summary: ")
+    assert len(result.stdout.splitlines()) == 1
 
 
 @pytest.mark.parametrize("flag", ["--quiet", "-q"])

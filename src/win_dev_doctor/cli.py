@@ -236,12 +236,19 @@ def list_checks(
         str | None,
         typer.Option("--category", help="Only list checks in this category (e.g. toolchain, windows)."),
     ] = None,
+    count: Annotated[
+        bool,
+        typer.Option("--count", help="Print only the number of registered checks."),
+    ] = False,
 ) -> None:
     """List all auto-discovered diagnostic checks."""
     checks = discover_checks()
     if category is not None:
         wanted = category.strip().lower()
         checks = [chk for chk in checks if chk.category.lower() == wanted]
+    if count:
+        typer.echo(len(checks))
+        return
     if json_out:
         typer.echo(json.dumps([
             {"id": chk.id, "category": chk.category, "name": chk.name, "description": chk.description}

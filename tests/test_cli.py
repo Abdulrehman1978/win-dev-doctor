@@ -535,6 +535,65 @@ def test_ports_watch_runs_one_cycle(monkeypatch) -> None:
     assert result.exit_code == 0
 
 
+def _fake_listening_ports(monkeypatch, entries: list) -> list[dict]:
+    calls: list[dict] = []
+
+    def _list(**kwargs):
+        calls.append(kwargs)
+        return entries
+
+    monkeypatch.setattr("win_dev_doctor.cli.list_listening_ports", _list)
+    return calls
+
+
+def test_ports_count_prints_only_the_number(monkeypatch) -> None:
+    entries = [
+        SimpleNamespace(port=3000, address="127.0.0.1", pid=10, process_name="node.exe", exe=None),
+        SimpleNamespace(port=5432, address="0.0.0.0", pid=20, process_name="postgres.exe", exe=None),
+    ]
+    calls = _fake_listening_ports(monkeypatch, entries)
+    result = runner.invoke(app, ["ports", "--count"])
+    assert result.exit_code == 0
+    assert result.stdout == "2\n"
+    assert calls == [{"dev_only": True, "port_filter": None}]
+
+
+def test_ports_count_is_zero_when_nothing_listens(monkeypatch) -> None:
+    _fake_listening_ports(monkeypatch, [])
+    result = runner.invoke(app, ["ports", "--count"])
+    assert result.exit_code == 0
+    assert result.stdout == "0\n"
+
+
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        (["--all"], {"dev_only": False, "port_filter": None}),
+        (["--port", "8080"], {"dev_only": False, "port_filter": 8080}),
+    ],
+)
+def test_ports_count_respects_filters(monkeypatch, args: list[str], expected: dict) -> None:
+    calls = _fake_listening_ports(monkeypatch, [])
+    result = runner.invoke(app, ["ports", "--count", *args])
+    assert result.exit_code == 0
+    assert calls == [expected]
+
+
+def test_ports_count_wins_over_json(monkeypatch) -> None:
+    entries = [SimpleNamespace(port=3000, address="127.0.0.1", pid=10, process_name="node.exe", exe=None)]
+    _fake_listening_ports(monkeypatch, entries)
+    result = runner.invoke(app, ["ports", "--count", "--json"])
+    assert result.exit_code == 0
+    assert result.stdout == "1\n"
+
+
+def test_ports_count_cannot_be_combined_with_watch(monkeypatch) -> None:
+    _fake_listening_ports(monkeypatch, [])
+    result = runner.invoke(app, ["ports", "--watch", "--count"])
+    assert result.exit_code == 2
+    assert "--watch cannot be combined with --count" in result.output
+
+
 def test_report_bundle_creates_redacted_zip(tmp_path) -> None:
     import zipfile
 

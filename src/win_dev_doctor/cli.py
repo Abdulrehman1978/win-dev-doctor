@@ -333,12 +333,19 @@ def ports(
         float,
         typer.Option("--interval", help="Refresh interval in seconds when using --watch."),
     ] = 2.0,
+    count: Annotated[
+        bool,
+        typer.Option("--count", help="Print only the number of listening ports found."),
+    ] = False,
 ) -> None:
     """Inspect active listening TCP ports and owning processes."""
     dev_only = not all_ports and port is None
     if watch:
         if json_out:
             console.print("[red]--watch cannot be combined with --json.[/red]")
+            raise typer.Exit(code=2)
+        if count:
+            console.print("[red]--watch cannot be combined with --count.[/red]")
             raise typer.Exit(code=2)
         with Live(console=console, refresh_per_second=2) as live:
             try:
@@ -363,6 +370,10 @@ def ports(
                 return
 
     entries = list_listening_ports(dev_only=dev_only, port_filter=port)
+
+    if count:
+        typer.echo(len(entries))
+        return
 
     if json_out:
         payload = [

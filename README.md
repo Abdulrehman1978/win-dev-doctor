@@ -72,6 +72,7 @@ wdd report -o doctor-report.html
 ```powershell
 wdd ports              # Common dev ports (3000, 5173, 8000, 8080, ...)
 wdd ports --all        # Every listening TCP port
+wdd ports --count      # Just the number of listening dev ports
 wdd kill 3000          # Gracefully terminate whatever owns port 3000
 wdd kill 3000 -f -y    # Force-kill without prompt
 ```

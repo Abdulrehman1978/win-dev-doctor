@@ -606,3 +606,18 @@ def test_check_sort_rejects_invalid_mode() -> None:
     result = runner.invoke(app, ["check", "--sort", "bogus"])
     assert result.exit_code != 0
     assert "Invalid sort mode" in result.output
+
+
+def test_watch_once_alerts_on_port_and_low_disk(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "win_dev_doctor.cli.list_listening_ports",
+        lambda **kwargs: [SimpleNamespace(port=3000, pid=999, process_name="node.exe")],
+    )
+    monkeypatch.setattr(
+        "win_dev_doctor.cli.shutil.disk_usage",
+        lambda _p: SimpleNamespace(total=100 * 1024**3, used=95 * 1024**3, free=5 * 1024**3),
+    )
+    result = runner.invoke(app, ["watch", "--once", "--min-free-gb", "10"])
+    assert result.exit_code == 0
+    assert "Port 3000" in result.stdout
+    assert "Low disk space" in result.stdout

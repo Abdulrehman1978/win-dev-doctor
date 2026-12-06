@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import platform
+import shutil
 import time
 from pathlib import Path
 from typing import Annotated
@@ -870,6 +871,47 @@ def config(
         )
         table.add_row(r["name"], "yes" if r["exists"] else "no", reg_label, r["path"])
     console.print(table)
+
+
+@app.command()
+def watch(
+    interval: Annotated[
+        float,
+        typer.Option("--interval", "-i", help="Polling interval in seconds."),
+    ] = 10.0,
+    min_free_gb: Annotated[
+        float,
+        typer.Option("--min-free-gb", help="Warn when free disk space drops below this threshold (GB)."),
+    ] = 10.0,
+    once: Annotated[
+        bool,
+        typer.Option("--once", help="Run a single check pass and exit."),
+    ] = False,
+) -> None:
+    """Monitor common dev ports and free disk space, alerting on new issues."""
+    seen_ports: set[int] = set()
+    warned_low_disk = False
+    while True:
+        entries = list_listening_ports(dev_only=True)
+        current_ports = {e.port for e in entries}
+        for e in entries:
+            if e.port not in seen_ports:
+                console.print(f"[yellow]Port {e.port}[/yellow] occupied by {e.process_name} (PID {e.pid})")
+        seen_ports = current_ports
+
+        free_gb = shutil.disk_usage(Path.cwd()).free / (1024**3)
+        if free_gb < min_free_gb and not warned_low_disk:
+            console.print(f"[red]Low disk space:[/red] {free_gb:.1f} GB free (< {min_free_gb:.1f} GB)")
+            warned_low_disk = True
+        elif free_gb >= min_free_gb:
+            warned_low_disk = False
+
+        if once:
+            return
+        try:
+            time.sleep(max(0.5, interval))
+        except KeyboardInterrupt:
+            return
 
 
 @app.command()

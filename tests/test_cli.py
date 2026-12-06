@@ -217,6 +217,26 @@ def test_version_json_ignores_verbose(monkeypatch) -> None:
     assert json.loads(result.stdout)["checks"] == 0
 
 
+def test_version_short() -> None:
+    result = runner.invoke(app, ["version", "--short"])
+
+    assert result.exit_code == 0
+    assert result.stdout == f"{__version__}\n"
+
+
+@pytest.mark.parametrize("extra_flag", ["--verbose", "--json"])
+def test_version_short_takes_precedence(monkeypatch, extra_flag: str) -> None:
+    monkeypatch.setattr(
+        "win_dev_doctor.cli.discover_checks",
+        lambda: pytest.fail("--short must not discover checks"),
+    )
+
+    result = runner.invoke(app, ["version", "--short", extra_flag])
+
+    assert result.exit_code == 0
+    assert result.stdout == f"{__version__}\n"
+
+
 def test_list_command() -> None:
     result = runner.invoke(app, ["list"])
     assert result.exit_code == 0

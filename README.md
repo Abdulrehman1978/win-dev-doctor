@@ -98,14 +98,16 @@ wdd clean -t pip,uv -y # Clean specific caches immediately
 
 [![win-dev-doctor MCP server](https://glama.ai/mcp/servers/reillywalter/win-dev-doctor/badge)](https://glama.ai/mcp/servers/reillywalter/win-dev-doctor)
 
-Run `wdd mcp` to start a zero-dependency stdio MCP server exposing `run_health_check`, `inspect_path`, `list_ports`, `kill_port`, `scan_caches`, and `clean_caches`. You can also browse its tools and score on [Glama](https://glama.ai/mcp/servers/reillywalter/win-dev-doctor).
+Run `wdd mcp` to start a zero-dependency stdio MCP server exposing `run_health_check`, `inspect_path`, `list_ports`, `kill_port`, `scan_caches`, `clean_caches`, `preview_fixes`, and `generate_report`. You can also browse its tools and score on [Glama](https://glama.ai/mcp/servers/reillywalter/win-dev-doctor).
 
-Auto-configure **Claude Desktop, Claude Code, Cursor, or VS Code** in one command (creates a `.bak` backup before editing):
+Auto-configure **Claude Desktop, Claude Code, Cursor, or VS Code** in one command (creates a `.bak` backup before editing), or inspect detected configs with `wdd config`:
 
 ```powershell
-wdd setup --dry-run                       # Preview detected AI clients
+wdd config                                # Show detected AI clients & config paths
+wdd setup --dry-run                       # Preview config changes
 wdd setup                                 # Register in detected clients
 wdd setup --client claude-desktop,cursor  # Target specific clients
+wdd ports --watch                         # Live-refresh listening dev ports
 ```
 
 Or add manually to your MCP config (`claude_desktop_config.json`, `.mcp.json`, or Cursor MCP settings):
@@ -155,7 +157,7 @@ Or if `wdd` is already installed globally (`uv tool install win-dev-doctor`):
 
 Want to add a check for MSVC Build Tools, Docker/WSL2 memory limits, OpenSSH Agent, Scoop, or VS Code?
 
-Drop a single file in `src/win_dev_doctor/checks/` subclassing `BaseCheck` — the registry discovers it automatically. Check open [`good first issue`](https://github.com/reillywalter/win-dev-doctor/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) tickets and [CONTRIBUTING.md](CONTRIBUTING.md).
+Drop a single file in `src/win_dev_doctor/checks/` subclassing `BaseCheck` — the registry discovers it automatically. Browse ready-to-pick tasks on the [Contribute page](https://github.com/reillywalter/win-dev-doctor/contribute) or open [`good first issue`](https://github.com/reillywalter/win-dev-doctor/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) tickets, and read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

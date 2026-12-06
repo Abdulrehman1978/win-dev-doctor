@@ -1,0 +1,28 @@
+# Changelog
+
+All notable changes to `win-dev-doctor` are documented in this file.
+
+## [0.4.0] - 2026-12-06
+
+### Added
+- `preview_fixes` and `generate_report` MCP tools in `wdd mcp` (8 tools total).
+- `wdd ports --watch` (`--interval`) live terminal port monitor.
+- `wdd config` (`--json`) to inspect detected AI MCP clients and config paths.
+- Community-contributed checks and CLI flags: Hyper-V/WinNAT excluded TCP port ranges (`excluded_ports`), Go toolchain (`golang`), Git LFS (`git_lfs`), GitHub CLI auth (`gh_cli`), custom SSL CA bundle (`ssl_ca`), Linux inotify/open-file limits (`linux_limits`), `wdd version --verbose`, `--no-color`, and `wdd list --json`.
+
+## [0.3.3] - 2026-12-05
+
+### Added
+- `wdd check --strict`, `wdd check --quiet` / `-q`, `wdd report --only`, and `wdd clean --older-than`.
+- Automated PyPI Trusted Publishing in `release.yml`.
+
+## [0.3.2] - 2026-12-04
+
+### Added
+- `wdd setup` to auto-configure Claude Desktop, Claude Code, Cursor, and VS Code with `.bak` backups.
+- `wdd report -o report.html` standalone dark HTML diagnostic report.
+
+## [0.3.0] - 2026-12-04
+
+### Added
+- `wdd fix` with timestamped JSON backups and `--rollback`.

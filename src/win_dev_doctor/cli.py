@@ -120,7 +120,9 @@ def check(
     ] = False,
     strict: Annotated[
         bool,
-        typer.Option("--strict", help="Exit with code 1 if any check warns or fails."),
+        typer.Option(
+            "--strict", "--fail-on-warn", help="Exit with code 1 if any check warns or fails."
+        ),
     ] = False,
     no_color: Annotated[
         bool,

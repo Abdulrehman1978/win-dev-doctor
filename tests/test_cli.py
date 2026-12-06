@@ -144,11 +144,14 @@ def test_check_json_subset() -> None:
     assert [item["id"] for item in data] == ["path", "long-paths"]
 
 
+@pytest.mark.parametrize("flag", ["--strict", "--fail-on-warn"])
 @pytest.mark.parametrize("json_out", [False, True])
 @pytest.mark.parametrize(
     "status, expected", [(Status.OK, 0), (Status.INFO, 0), (Status.WARN, 1), (Status.FAIL, 1)]
 )
-def test_check_strict_exit_code(monkeypatch, json_out: bool, status: Status, expected: int) -> None:
+def test_check_strict_exit_code(
+    monkeypatch, flag: str, json_out: bool, status: Status, expected: int
+) -> None:
     finding = CheckResult(
         check_id="stub", name="Stub", category="test", status=status, summary="Example finding"
     )
@@ -156,7 +159,7 @@ def test_check_strict_exit_code(monkeypatch, json_out: bool, status: Status, exp
     monkeypatch.setattr("win_dev_doctor.cli.discover_checks", lambda selected: [check])
 
     output_args = ["--json"] if json_out else []
-    strict_result = runner.invoke(app, ["check", "--strict", *output_args])
+    strict_result = runner.invoke(app, ["check", flag, *output_args])
     default_result = runner.invoke(app, ["check", *output_args])
 
     assert strict_result.exit_code == expected

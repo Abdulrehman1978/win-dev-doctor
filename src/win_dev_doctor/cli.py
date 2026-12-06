@@ -101,12 +101,17 @@ def check(
         bool,
         typer.Option("--strict", help="Exit with code 1 if any check warns or fails."),
     ] = False,
+    no_color: Annotated[
+        bool,
+        typer.Option("--no-color", help="Disable ANSI colors and styling for plain-text logs."),
+    ] = False,
 ) -> None:
     """Run all Windows developer health checks."""
+    output = Console(color_system=None) if no_color else console
     selected = only.split(",") if only else None
     checks = discover_checks(selected)
     if not checks:
-        console.print("[red]No matching checks found.[/red] Run `wdd list` to see available IDs.")
+        output.print("[red]No matching checks found.[/red] Run `wdd list` to see available IDs.")
         raise typer.Exit(code=1)
 
     results: list[CheckResult] = [chk.run() for chk in checks]
@@ -114,7 +119,7 @@ def check(
     failed = counts[Status.FAIL] > 0 or (strict and counts[Status.WARN] > 0)
 
     if json_out:
-        console.print_json(json.dumps([r.to_dict() for r in results], indent=2))
+        output.print_json(json.dumps([r.to_dict() for r in results], indent=2))
         if strict and failed:
             raise typer.Exit(code=1)
         return
@@ -129,7 +134,7 @@ def check(
             continue
         table.add_row(STATUS_BADGE[res.status], res.name, res.summary)
 
-    console.print(table)
+    output.print(table)
 
     actionable = [
         r
@@ -137,7 +142,7 @@ def check(
         if (verbose and (r.details or r.fix_hint)) or r.status in (Status.WARN, Status.FAIL)
     ]
     if actionable:
-        console.print()
+        output.print()
         for res in actionable:
             lines: list[str] = []
             for item in res.details:
@@ -145,7 +150,7 @@ def check(
             if res.fix_hint:
                 lines.append(f"  [bold]Fix:[/bold] {res.fix_hint}")
             if lines:
-                console.print(
+                output.print(
                     Panel(
                         "\n".join(lines),
                         title=f"{STATUS_BADGE[res.status]} {res.name} ({res.check_id})",
@@ -153,7 +158,7 @@ def check(
                     )
                 )
 
-    console.print(
+    output.print(
         f"\nSummary: [green]{counts[Status.OK]} ok[/green], "
         f"[cyan]{counts[Status.INFO]} info[/cyan], "
         f"[yellow]{counts[Status.WARN]} warn[/yellow], "
@@ -303,16 +308,21 @@ def path_cmd(
         bool,
         typer.Option("--json", help="Emit JSON output."),
     ] = False,
+    no_color: Annotated[
+        bool,
+        typer.Option("--no-color", help="Disable ANSI colors and styling for plain-text logs."),
+    ] = False,
 ) -> None:
     """Analyze Windows PATH for missing directories, duplicates, and shadowed binaries."""
+    output = Console(color_system=None) if no_color else console
     if fix:
-        _run_fix_flow(dry_run=False, yes=yes, fix_path=True, fix_git=False)
+        _run_fix_flow(dry_run=False, yes=yes, fix_path=True, fix_git=False, output=output)
         return
 
     report = inspect_path()
 
     if json_out:
-        console.print_json(
+        output.print_json(
             json.dumps(
                 {
                     "total_entries": len(report.entries),
@@ -326,36 +336,36 @@ def path_cmd(
         )
         return
 
-    console.print(f"[bold]PATH entries:[/bold] {len(report.entries)}")
+    output.print(f"[bold]PATH entries:[/bold] {len(report.entries)}")
 
     if report.missing:
-        console.print(f"\n[bold yellow]Missing directories ({len(report.missing)}):[/bold yellow]")
+        output.print(f"\n[bold yellow]Missing directories ({len(report.missing)}):[/bold yellow]")
         for item in report.missing:
-            console.print(f"  - {item}")
+            output.print(f"  - {item}")
     else:
-        console.print("[green]No missing directories.[/green]")
+        output.print("[green]No missing directories.[/green]")
 
     if report.duplicates:
-        console.print(f"\n[bold yellow]Duplicate entries ({len(report.duplicates)}):[/bold yellow]")
+        output.print(f"\n[bold yellow]Duplicate entries ({len(report.duplicates)}):[/bold yellow]")
         for item in report.duplicates:
-            console.print(f"  - {item}")
+            output.print(f"  - {item}")
     else:
-        console.print("[green]No duplicate entries.[/green]")
+        output.print("[green]No duplicate entries.[/green]")
 
     if report.shadows:
-        console.print(f"\n[bold yellow]Shadowed binaries ({len(report.shadows)}):[/bold yellow]")
+        output.print(f"\n[bold yellow]Shadowed binaries ({len(report.shadows)}):[/bold yellow]")
         for binary, locations in report.shadows.items():
-            console.print(f"  - [bold]{binary}[/bold]:")
+            output.print(f"  - [bold]{binary}[/bold]:")
             for idx, loc in enumerate(locations):
                 tag = "[green](active)[/green]" if idx == 0 else "[dim](shadowed)[/dim]"
-                console.print(f"      {loc} {tag}")
+                output.print(f"      {loc} {tag}")
     else:
-        console.print("[green]No shadowed dev binaries detected.[/green]")
+        output.print("[green]No shadowed dev binaries detected.[/green]")
 
     if show_all:
-        console.print("\n[bold]All PATH entries (in resolution order):[/bold]")
+        output.print("\n[bold]All PATH entries (in resolution order):[/bold]")
         for idx, entry in enumerate(report.entries, start=1):
-            console.print(f"  {idx:>2}. {entry}")
+            output.print(f"  {idx:>2}. {entry}")
 
 
 @app.command()
@@ -480,7 +490,10 @@ def report(
         typer.echo(rendered)
 
 
-def _run_fix_flow(*, dry_run: bool, yes: bool, fix_path: bool, fix_git: bool) -> None:
+def _run_fix_flow(
+    *, dry_run: bool, yes: bool, fix_path: bool, fix_git: bool, output: Console | None = None
+) -> None:
+    output = output if output is not None else console
     preview = apply_fixes(dry_run=True, fix_path=fix_path, fix_git=fix_git)
     path_plan = preview.path_plan
     git_plan = preview.git_plan
@@ -488,35 +501,35 @@ def _run_fix_flow(*, dry_run: bool, yes: bool, fix_path: bool, fix_git: bool) ->
     has_path = bool(path_plan and path_plan.has_changes)
     has_git = bool(git_plan and git_plan.has_changes)
     if not has_path and not has_git:
-        console.print("[green]Nothing to fix — user PATH and Git settings already look clean.[/green]")
+        output.print("[green]Nothing to fix — user PATH and Git settings already look clean.[/green]")
         return
 
     if path_plan and path_plan.has_changes:
-        console.print("[bold yellow]User PATH cleanup:[/bold yellow]")
+        output.print("[bold yellow]User PATH cleanup:[/bold yellow]")
         for item in path_plan.removed_missing:
-            console.print(f"  - remove missing: {item}")
+            output.print(f"  - remove missing: {item}")
         for item in path_plan.removed_duplicates:
-            console.print(f"  - remove duplicate: {item}")
+            output.print(f"  - remove duplicate: {item}")
 
     if git_plan and git_plan.has_changes:
-        console.print("[bold yellow]Git global config:[/bold yellow]")
+        output.print("[bold yellow]Git global config:[/bold yellow]")
         for key, (old_val, new_val) in git_plan.changes.items():
-            console.print(f"  - {key}: `{old_val or 'unset'}` -> `{new_val}`")
+            output.print(f"  - {key}: `{old_val or 'unset'}` -> `{new_val}`")
 
     if dry_run:
-        console.print("\n[cyan]Dry run — no changes were applied.[/cyan]")
+        output.print("\n[cyan]Dry run — no changes were applied.[/cyan]")
         return
 
     if not yes:
         confirmed = typer.confirm("Apply these changes (a backup will be saved first)?", default=True)
         if not confirmed:
-            console.print("Aborted.")
+            output.print("Aborted.")
             raise typer.Exit(code=0)
 
     result = apply_fixes(dry_run=False, fix_path=fix_path, fix_git=fix_git)
     if result.backup_file:
-        console.print(f"[dim]Backup saved:[/dim] {result.backup_file}")
-    console.print("[bold green]Fixes applied.[/bold green] Run `wdd fix --rollback` to undo.")
+        output.print(f"[dim]Backup saved:[/dim] {result.backup_file}")
+    output.print("[bold green]Fixes applied.[/bold green] Run `wdd fix --rollback` to undo.")
 
 
 @app.command()

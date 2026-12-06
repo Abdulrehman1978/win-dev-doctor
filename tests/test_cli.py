@@ -333,3 +333,12 @@ def test_report_bundle_creates_redacted_zip(tmp_path) -> None:
         assert "<!DOCTYPE html>" in zf.read("report.html").decode("utf-8")
         checks_data = json.loads(zf.read("checks.json").decode("utf-8"))
         assert len(checks_data) == 2
+
+
+def test_check_benchmark_json_includes_duration_ms() -> None:
+    result = runner.invoke(app, ["check", "--only", "path", "--benchmark", "--json"])
+    assert result.exit_code == 0
+    payload = json.loads(result.stdout)
+    assert len(payload) == 1
+    assert isinstance(payload[0]["duration_ms"], float)
+    assert payload[0]["duration_ms"] >= 0

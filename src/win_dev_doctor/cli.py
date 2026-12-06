@@ -107,6 +107,10 @@ def check(
         bool,
         typer.Option("--no-color", help="Disable ANSI colors and styling for plain-text logs."),
     ] = False,
+    benchmark: Annotated[
+        bool,
+        typer.Option("--benchmark", help="Measure and display per-check execution latency (ms)."),
+    ] = False,
 ) -> None:
     """Run all Windows developer health checks."""
     output = Console(color_system=None) if no_color else console
@@ -116,12 +120,23 @@ def check(
         output.print("[red]No matching checks found.[/red] Run `wdd list` to see available IDs.")
         raise typer.Exit(code=1)
 
-    results: list[CheckResult] = [chk.run() for chk in checks]
+    results: list[CheckResult] = []
+    timings_ms: list[float] = []
+    for chk in checks:
+        t0 = time.perf_counter()
+        results.append(chk.run())
+        timings_ms.append(round((time.perf_counter() - t0) * 1000, 2))
     counts = {s: sum(1 for r in results if r.status == s) for s in Status}
     failed = counts[Status.FAIL] > 0 or (strict and counts[Status.WARN] > 0)
 
     if json_out:
-        output.print_json(json.dumps([r.to_dict() for r in results], indent=2))
+        payload = []
+        for res, ms in zip(results, timings_ms, strict=True):
+            item = res.to_dict()
+            if benchmark:
+                item["duration_ms"] = ms
+            payload.append(item)
+        output.print_json(json.dumps(payload, indent=2))
         if strict and failed:
             raise typer.Exit(code=1)
         return
@@ -130,11 +145,16 @@ def check(
     table.add_column("Status", width=6, no_wrap=True)
     table.add_column("Check", style="bold", width=26, no_wrap=True)
     table.add_column("Summary")
+    if benchmark:
+        table.add_column("Time", justify="right", no_wrap=True)
 
-    for res in results:
+    for res, ms in zip(results, timings_ms, strict=True):
         if quiet and res.status not in (Status.WARN, Status.FAIL):
             continue
-        table.add_row(STATUS_BADGE[res.status], res.name, res.summary)
+        if benchmark:
+            table.add_row(STATUS_BADGE[res.status], res.name, res.summary, f"{ms:.1f} ms")
+        else:
+            table.add_row(STATUS_BADGE[res.status], res.name, res.summary)
 
     output.print(table)
 

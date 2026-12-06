@@ -347,9 +347,15 @@ def test_check_benchmark_json_includes_duration_ms() -> None:
 def _make_stub_checks() -> list[SimpleNamespace]:
     items = [
         CheckResult(check_id="alpha-ok", name="Alpha OK", category="test", status=Status.OK, summary="ok"),
-        CheckResult(check_id="zeta-warn", name="Zeta Warn", category="test", status=Status.WARN, summary="warn"),
-        CheckResult(check_id="mid-fail", name="Mid Fail", category="test", status=Status.FAIL, summary="fail"),
-        CheckResult(check_id="beta-info", name="Beta Info", category="test", status=Status.INFO, summary="info"),
+        CheckResult(
+            check_id="zeta-warn", name="Zeta Warn", category="test", status=Status.WARN, summary="warn"
+        ),
+        CheckResult(
+            check_id="mid-fail", name="Mid Fail", category="test", status=Status.FAIL, summary="fail"
+        ),
+        CheckResult(
+            check_id="beta-info", name="Beta Info", category="test", status=Status.INFO, summary="info"
+        ),
     ]
     return [SimpleNamespace(run=lambda r=res: r) for res in items]
 

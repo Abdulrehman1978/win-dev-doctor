@@ -148,6 +148,10 @@ def check(
         str,
         typer.Option("--sort", help="Sort check results by 'default', 'status', or 'name'."),
     ] = "default",
+    summary_only: Annotated[
+        bool,
+        typer.Option("--summary-only", help="Print only the final ok/info/warn/fail summary line."),
+    ] = False,
 ) -> None:
     """Run all Windows developer health checks."""
     sort_mode = sort_by.strip().lower()
@@ -185,6 +189,18 @@ def check(
             payload.append(item)
         output.print_json(json.dumps(payload, indent=2))
         if strict and failed:
+            raise typer.Exit(code=1)
+        return
+
+    summary_line = (
+        f"Summary: [green]{counts[Status.OK]} ok[/green], "
+        f"[cyan]{counts[Status.INFO]} info[/cyan], "
+        f"[yellow]{counts[Status.WARN]} warn[/yellow], "
+        f"[red]{counts[Status.FAIL]} fail[/red]"
+    )
+    if summary_only:
+        output.print(summary_line)
+        if failed:
             raise typer.Exit(code=1)
         return
 
@@ -227,12 +243,7 @@ def check(
                     )
                 )
 
-    output.print(
-        f"\nSummary: [green]{counts[Status.OK]} ok[/green], "
-        f"[cyan]{counts[Status.INFO]} info[/cyan], "
-        f"[yellow]{counts[Status.WARN]} warn[/yellow], "
-        f"[red]{counts[Status.FAIL]} fail[/red]"
-    )
+    output.print(f"\n{summary_line}")
 
     if failed:
         raise typer.Exit(code=1)

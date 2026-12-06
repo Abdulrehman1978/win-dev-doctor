@@ -6,6 +6,7 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from rich.console import Console
 from typer.testing import CliRunner
 
 from win_dev_doctor import __version__
@@ -13,6 +14,71 @@ from win_dev_doctor.cli import app
 from win_dev_doctor.models import CheckResult, Status
 
 runner = CliRunner()
+
+
+@pytest.mark.parametrize("command", ["check", "path"])
+def test_no_color_disables_forced_ansi_without_changing_default(monkeypatch, command) -> None:
+    monkeypatch.setattr("win_dev_doctor.cli.console", Console(force_terminal=True, width=80))
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    finding = CheckResult(
+        check_id="stub", name="Stub", category="test", status=Status.WARN,
+        summary="Example warning", details=["Some detail"], fix_hint="Example fix",
+    )
+    monkeypatch.setattr(
+        "win_dev_doctor.cli.discover_checks", lambda selected: [SimpleNamespace(run=lambda: finding)]
+    )
+    monkeypatch.setattr(
+        "win_dev_doctor.cli.inspect_path",
+        lambda: SimpleNamespace(
+            entries=["missing", "duplicate"], missing=["missing"], duplicates=["duplicate"],
+            shadows={"python.exe": ["first", "second"]},
+        ),
+    )
+    args = [command, "--verbose", "--strict"] if command == "check" else [command, "--all"]
+
+    colored = runner.invoke(app, args, color=True)
+    plain = runner.invoke(app, [*args, "--no-color"], color=True)
+    colored_again = runner.invoke(app, args, color=True)
+
+    assert colored.exit_code == plain.exit_code == colored_again.exit_code == int(command == "check")
+    assert "\x1b[" in colored.stdout
+    assert "\x1b[" not in plain.stdout
+    assert "\x1b[" in colored_again.stdout
+    assert ("Example warning" if command == "check" else "Missing directories") in plain.stdout
+    assert ("Example fix" if command == "check" else "Shadowed binaries") in plain.stdout
+
+
+def test_check_no_color_no_matching_checks(monkeypatch) -> None:
+    monkeypatch.setattr("win_dev_doctor.cli.discover_checks", lambda selected: [])
+    result = runner.invoke(app, ["check", "--no-color"], color=True)
+    assert result.exit_code == 1
+    assert "No matching checks found" in result.stdout
+    assert "\x1b[" not in result.stdout
+
+
+@pytest.mark.parametrize("command", ["check", "path"])
+def test_no_color_json_remains_parseable(monkeypatch, command) -> None:
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    result = runner.invoke(app, [command, "--no-color", "--json"], color=True)
+    assert result.exit_code == 0
+    assert "\x1b[" not in result.stdout
+    assert isinstance(json.loads(result.stdout), list if command == "check" else dict)
+
+
+def test_path_no_color_fix_output(monkeypatch) -> None:
+    calls = []
+
+    def fake_apply_fixes(**kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace(path_plan=None, git_plan=None)
+
+    monkeypatch.setattr("win_dev_doctor.cli.apply_fixes", fake_apply_fixes)
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    result = runner.invoke(app, ["path", "--fix", "--yes", "--no-color"], color=True)
+    assert result.exit_code == 0
+    assert "Nothing to fix" in result.stdout
+    assert "\x1b[" not in result.stdout
+    assert calls == [{"dry_run": True, "fix_path": True, "fix_git": False}]
 
 
 def test_version_flag() -> None:

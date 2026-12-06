@@ -22,7 +22,7 @@ from win_dev_doctor.fixer import apply_fixes, rollback_last_fix
 from win_dev_doctor.mcp_setup import CLIENTS, configure_client, detect_installed_clients
 from win_dev_doctor.models import CheckResult, Status
 from win_dev_doctor.registry import discover_checks
-from win_dev_doctor.reporter import render_html_report, render_markdown_report
+from win_dev_doctor.reporter import export_diagnostic_bundle, render_html_report, render_markdown_report
 
 app = typer.Typer(
     name="wdd",
@@ -499,6 +499,14 @@ def report(
             help="Comma-separated list of check IDs to run (e.g. path,long-paths,git).",
         ),
     ] = None,
+    bundle: Annotated[
+        Path | None,
+        typer.Option(
+            "--bundle",
+            "-b",
+            help="Write a zip bundle with redacted HTML, Markdown, checks JSON, and PATH dump.",
+        ),
+    ] = None,
 ) -> None:
     """Generate a shareable Markdown or standalone HTML diagnostic report."""
     chosen = (fmt or "").strip().lower()
@@ -515,6 +523,20 @@ def report(
         console.print("[red]No matching checks found.[/red] Run `wdd list` to see available IDs.")
         raise typer.Exit(code=1)
     results = [chk.run() for chk in checks]
+
+    if bundle is not None:
+        path_report = inspect_path()
+        path_data = {
+            "entries": path_report.entries,
+            "missing": path_report.missing,
+            "duplicates": path_report.duplicates,
+            "shadows": path_report.shadows,
+        }
+        export_diagnostic_bundle(bundle, results, path_data, redact=redact)
+        console.print(f"[green]Diagnostic bundle written to[/green] {bundle}")
+        if output is None:
+            return
+
     rendered = (
         render_html_report(results, redact=redact)
         if chosen == "html"

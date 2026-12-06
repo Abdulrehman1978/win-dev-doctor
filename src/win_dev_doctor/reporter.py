@@ -4,8 +4,12 @@ from __future__ import annotations
 
 import getpass
 import html
+import json
 import platform
+import zipfile
 from collections import Counter
+from pathlib import Path
+from typing import Any
 
 from win_dev_doctor import __version__
 from win_dev_doctor.models import CheckResult, Status
@@ -179,3 +183,26 @@ def render_html_report(results: list[CheckResult], *, redact: bool = True) -> st
 </body>
 </html>
 """
+
+
+def export_diagnostic_bundle(
+    output_zip: Path,
+    results: list[CheckResult],
+    path_data: dict[str, Any],
+    *,
+    redact: bool = True,
+) -> Path:
+    """Write a redacted diagnostic zip bundle containing HTML, Markdown, checks JSON, and PATH dump."""
+    username = getpass.getuser()
+    checks_json = _clean(json.dumps([r.to_dict() for r in results], indent=2), username, redact=redact)
+    path_json = _clean(json.dumps(path_data, indent=2), username, redact=redact)
+    md_text = render_markdown_report(results, redact=redact)
+    html_text = render_html_report(results, redact=redact)
+
+    output_zip.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(output_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("report.html", html_text)
+        zf.writestr("report.md", md_text)
+        zf.writestr("checks.json", checks_json)
+        zf.writestr("path.json", path_json)
+    return output_zip

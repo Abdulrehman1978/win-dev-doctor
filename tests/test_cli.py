@@ -318,3 +318,18 @@ def test_ports_watch_runs_one_cycle(monkeypatch) -> None:
     monkeypatch.setattr("win_dev_doctor.cli.time.sleep", _stop)
     result = runner.invoke(app, ["ports", "--watch", "--interval", "0.2"])
     assert result.exit_code == 0
+
+
+def test_report_bundle_creates_redacted_zip(tmp_path) -> None:
+    import zipfile
+
+    bundle_path = tmp_path / "diag.zip"
+    result = runner.invoke(app, ["report", "--only", "path,git", "--bundle", str(bundle_path)])
+    assert result.exit_code == 0
+    assert bundle_path.exists()
+    with zipfile.ZipFile(bundle_path, "r") as zf:
+        names = set(zf.namelist())
+        assert {"report.html", "report.md", "checks.json", "path.json"}.issubset(names)
+        assert "<!DOCTYPE html>" in zf.read("report.html").decode("utf-8")
+        checks_data = json.loads(zf.read("checks.json").decode("utf-8"))
+        assert len(checks_data) == 2

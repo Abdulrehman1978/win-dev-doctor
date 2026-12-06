@@ -170,9 +170,20 @@ def check(
 
 
 @app.command("list")
-def list_checks() -> None:
+def list_checks(
+    json_out: Annotated[
+        bool,
+        typer.Option("--json", help="Emit registered check metadata as JSON without running checks."),
+    ] = False,
+) -> None:
     """List all auto-discovered diagnostic checks."""
     checks = discover_checks()
+    if json_out:
+        typer.echo(json.dumps([
+            {"id": chk.id, "category": chk.category, "name": chk.name, "description": chk.description}
+            for chk in checks
+        ], indent=2))
+        return
     table = Table(title="Available Checks", expand=True)
     table.add_column("ID", style="bold cyan", no_wrap=True)
     table.add_column("Category", style="magenta", no_wrap=True)

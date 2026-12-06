@@ -69,6 +69,34 @@ def test_list_category_filters_table(monkeypatch) -> None:
     assert "rust" not in result.stdout
 
 
+def test_list_count_prints_only_the_number(monkeypatch) -> None:
+    monkeypatch.setattr("win_dev_doctor.cli.discover_checks", _two_category_checks)
+
+    result = runner.invoke(app, ["list", "--count"])
+
+    assert result.exit_code == 0
+    assert result.stdout.strip() == "2"
+
+
+@pytest.mark.parametrize(("value", "expected"), [("windows", "1"), ("nope", "0")])
+def test_list_count_respects_category(monkeypatch, value: str, expected: str) -> None:
+    monkeypatch.setattr("win_dev_doctor.cli.discover_checks", _two_category_checks)
+
+    result = runner.invoke(app, ["list", "--category", value, "--count"])
+
+    assert result.exit_code == 0
+    assert result.stdout.strip() == expected
+
+
+def test_list_count_wins_over_json(monkeypatch) -> None:
+    monkeypatch.setattr("win_dev_doctor.cli.discover_checks", _two_category_checks)
+
+    result = runner.invoke(app, ["list", "--count", "--json"])
+
+    assert result.exit_code == 0
+    assert result.stdout.strip() == "2"
+
+
 def test_list_unknown_category_is_empty(monkeypatch) -> None:
     monkeypatch.setattr("win_dev_doctor.cli.discover_checks", _two_category_checks)
 

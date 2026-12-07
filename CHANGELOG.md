@@ -2,6 +2,14 @@
 
 All notable changes to `win-dev-doctor` are documented in this file.
 
+## [0.4.1] - 2026-12-07
+
+### Added
+- `wdd ports --count` to print only the number of listening ports.
+- `wdd check --plain` for plain ASCII status tags (`[PASS]`, `[WARN]`, `[FAIL]`).
+- 24 community-contributed developer tool & environment checks: `act`, `bandwhich`, `bat`, `btm` (bottom), `delta`, `fd`, `fzf`, `hyperfine`, `jq`, `make`, `mise`, `mkcert`, `ngrok`, `path_length` (Windows User PATH length warning), `procs`, `pyenv`, `ripgrep`, `sd`, `shellcheck`, `shfmt`, `tokei`, `xh`, `yq`, and `zig`.
+- Expanded test suite to 398 passing unit tests.
+
 ## [0.4.0] - 2026-12-06
 
 ### Added

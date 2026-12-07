@@ -168,6 +168,7 @@ Or if `wdd` is already installed globally (`uv tool install win-dev-doctor`):
 | `long-paths` | windows | `LongPathsEnabled` registry flag (`>260` char paths) |
 | `symlinks` | windows | Developer Mode & non-admin symlink creation |
 | `tools` | toolchain | Installed versions of `git`, `python`, `uv`, `node`, `rustc`, `go`, `docker`, `winget`, `pwsh` |
+| `python-launcher` | toolchain | Lists Python versions registered with `py.exe` and warns when the Microsoft Store `python.exe` alias shadows a real install on `PATH` |
 | `cmake-ninja` | toolchain | Versions of CMake and Ninja on `PATH`; informational if both are missing |
 | `node-managers` | toolchain | Detects `nvm-windows`, `fnm`, and `volta` and warns when multiple conflict on `PATH` |
 | `git` | toolchain | Global identity, `core.longpaths`, `core.autocrlf` |

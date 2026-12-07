@@ -154,6 +154,7 @@ Or if `wdd` is already installed globally (`uv tool install win-dev-doctor`):
 | `node-managers` | toolchain | Detects `nvm-windows`, `fnm`, and `volta` and warns when multiple conflict on `PATH` |
 | `git` | toolchain | Global identity, `core.longpaths`, `core.autocrlf` |
 | `git-cred` | toolchain | Checks global `credential.helper` and warns if unset or using plain-text `store` |
+| `git-defaults` | toolchain | Reports global `init.defaultBranch` and `pull.rebase` settings |
 | `wsl` | windows | WSL availability and installed Linux distros |
 | `ports` | runtime | Active processes occupying common local dev ports |
 | `caches` | disk | Reclaimable disk space across package manager caches |

@@ -63,6 +63,24 @@ wdd check --plain       # ASCII status tags like [WARN] and borders without colo
 Use `--strict` (or its alias `--fail-on-warn`) in CI or pre-commit hooks when warnings should fail the check.
 It also works with `--json`, which still prints the full report.
 
+### Check the developer environment before committing
+
+Add the hook to your project's `.pre-commit-config.yaml`. Replace `<rev>` with
+a tag or commit that includes the hook:
+
+```yaml
+repos:
+  - repo: https://github.com/reillywalter/win-dev-doctor
+    rev: <rev>
+    hooks:
+      - id: wdd-check
+```
+
+Run `pre-commit install` once in that project. The hook checks the local
+environment on every commit and blocks the commit if a check warns or fails.
+To limit it to checks your team relies on, add e.g. `args: [--only, git]` under
+the hook ID. You can also run it on demand with `pre-commit run wdd-check --all-files`.
+
 ### Generate a shareable Markdown or HTML report (auto-redacts username)
 ```powershell
 wdd report -o doctor-report.md

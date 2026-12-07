@@ -1,0 +1,6 @@
+- id: wdd-check
+  name: Check the developer environment
+  entry: wdd check --strict
+  language: python
+  pass_filenames: false
+  always_run: true

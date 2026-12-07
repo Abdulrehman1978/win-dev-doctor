@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
+from rich import box
 from rich.console import Console
 from rich.live import Live
 from rich.panel import Panel
@@ -148,6 +149,10 @@ def check(
         bool,
         typer.Option("--no-color", help="Disable ANSI colors and styling for plain-text logs."),
     ] = False,
+    plain: Annotated[
+        bool,
+        typer.Option("--plain", help="Use unstyled ASCII status tags and borders."),
+    ] = False,
     benchmark: Annotated[
         bool,
         typer.Option("--benchmark", help="Measure and display per-check execution latency (ms)."),
@@ -169,7 +174,7 @@ def check(
             param_hint="--sort",
         )
 
-    output = Console(color_system=None) if no_color else console
+    output = Console(color_system=None) if no_color or plain else console
     selected = only.split(",") if only else None
     checks = discover_checks(selected)
     if not checks:
@@ -212,7 +217,13 @@ def check(
             raise typer.Exit(code=1)
         return
 
-    table = Table(title=f"win-dev-doctor v{__version__}", show_lines=False, expand=True)
+    badges = {s: f"[{s.value.upper()}]" for s in Status} if plain else STATUS_BADGE
+    table = Table(
+        title=f"win-dev-doctor v{__version__}",
+        show_lines=False,
+        expand=True,
+        box=box.ASCII if plain else box.HEAVY_HEAD,
+    )
     table.add_column("Status", width=6, no_wrap=True)
     table.add_column("Check", style="bold", width=26, no_wrap=True)
     table.add_column("Summary")
@@ -223,9 +234,9 @@ def check(
         if quiet and res.status not in (Status.WARN, Status.FAIL):
             continue
         if benchmark:
-            table.add_row(STATUS_BADGE[res.status], res.name, res.summary, f"{ms:.1f} ms")
+            table.add_row(badges[res.status], res.name, res.summary, f"{ms:.1f} ms")
         else:
-            table.add_row(STATUS_BADGE[res.status], res.name, res.summary)
+            table.add_row(badges[res.status], res.name, res.summary)
 
     output.print(table)
 
@@ -246,7 +257,8 @@ def check(
                 output.print(
                     Panel(
                         "\n".join(lines),
-                        title=f"{STATUS_BADGE[res.status]} {res.name} ({res.check_id})",
+                        title=f"{badges[res.status]} {res.name} ({res.check_id})",
+                        box=box.ASCII if plain else box.ROUNDED,
                         border_style="yellow" if res.status == Status.WARN else "cyan",
                     )
                 )

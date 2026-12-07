@@ -289,6 +289,33 @@ def _summary_only_checks(statuses: list[Status]) -> list[SimpleNamespace]:
     ]
 
 
+def test_check_plain_renders_unstyled_ascii_tags_in_table_and_details(monkeypatch) -> None:
+    checks = _summary_only_checks(list(Status))
+    monkeypatch.setattr("win_dev_doctor.cli.discover_checks", lambda selected: checks)
+    monkeypatch.setenv("FORCE_COLOR", "1")
+
+    result = runner.invoke(app, ["check", "--plain", "--verbose", "--benchmark"], color=True)
+
+    assert result.exit_code == 1  # The failing check still determines the exit code.
+    assert result.stdout.isascii()
+    assert "\x1b[" not in result.stdout
+    for status in Status:
+        assert result.stdout.count(f"[{status.value.upper()}]") == 2
+    assert "Do something" in result.stdout
+    assert "Time" in result.stdout
+
+
+def test_check_plain_json_preserves_findings(monkeypatch) -> None:
+    checks = _summary_only_checks([Status.WARN])
+    monkeypatch.setattr("win_dev_doctor.cli.discover_checks", lambda selected: checks)
+    monkeypatch.setenv("FORCE_COLOR", "1")
+
+    result = runner.invoke(app, ["check", "--plain", "--json", "--strict"], color=True)
+
+    assert result.exit_code == 1
+    assert json.loads(result.stdout) == [checks[0].run().to_dict()]
+
+
 def test_check_summary_only_prints_just_the_summary_line(monkeypatch) -> None:
     checks = _summary_only_checks([Status.OK, Status.OK, Status.INFO, Status.WARN])
     monkeypatch.setattr("win_dev_doctor.cli.discover_checks", lambda selected: checks)
